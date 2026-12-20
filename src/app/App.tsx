@@ -71,7 +71,7 @@ export const App: React.FC = () => {
       >
         <div className="app-shell tech-grid-bg">
           <Navbar />
-          <main className="page-container">
+          <main id="workspace" className="page-container">
             <Breadcrumbs />
             <Suspense fallback={<PageLoader />}>
               <Routes>

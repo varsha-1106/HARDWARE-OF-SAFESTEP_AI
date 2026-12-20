@@ -5,6 +5,20 @@ import { App } from '../app/App';
 const WAIT_OPTS = { timeout: 5000 };
 
 describe('SafeStep AI Pages & Interactive Controls', () => {
+  it('switches the homepage shoe view and dismisses navigation with Escape', () => {
+    window.history.pushState({}, '', '/');
+    render(<App />);
+    const xray = screen.getByRole('button', { name: 'X-ray' });
+    fireEvent.click(xray);
+    expect(xray).toHaveAttribute('aria-pressed', 'true');
+    const menu = screen.getByRole('button', { name: 'Open navigation' });
+    fireEvent.click(menu);
+    expect(menu).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(menu).toHaveFocus();
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('navigates across all main pages and interacts with key controls', async () => {
     window.history.pushState({}, '', '/');
     render(<App />);

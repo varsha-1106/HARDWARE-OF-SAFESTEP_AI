@@ -1,3 +1,4 @@
+import { Play, History, Maximize2, Columns2 } from 'lucide-react';
 import { LiveShoePanel } from '../../components/shoe/LiveShoe';
 import React from 'react';
 import { useSimulation } from '../../hooks/useSimulation';
@@ -90,121 +91,91 @@ export const WalkingSimulatorPage: React.FC = () => {
   const stage = (frame?.clock ?? liveClockRef.current).motion?.stage ?? 'Walking';
   const profile = WALKING_PROFILES[snapshot.scenarioId];
 
+  const canTrigger = !frame && !['slip', 'unstable'].includes(snapshot.scenarioId);
+  const demoRequested = React.useRef(
+    new URLSearchParams(window.location.search).get('demo') === '1'
+  );
+  React.useEffect(() => {
+    if (!demoRequested.current) return;
+    if (!live.isPlaying || !canTrigger || stage !== 'Walking') {
+      demoRequested.current = false;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      demoRequested.current = false;
+      triggerEvent('demo', strength / 100);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [canTrigger, live.isPlaying, stage, strength, triggerEvent]);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      <div>
-        <h1 className="section-heading">Interactive 3D Walking Simulation</h1>
-        <p className="section-subtext">
-          Watch how the wearer’s full-body kinematics, 4-phase gait cycle, plantar pressure sensors,
-          MPU6050 motion sensor, and simulated risk decision engine respond in real time.
-        </p>
-      </div>
-
-      {/* Controls */}
-      {!frame && <SimulationControls />}
-
-      {!frame && snapshot.scenarioId !== 'slip' && snapshot.scenarioId !== 'unstable' && (
-        <section
-          className="card"
-          aria-label="Walking events"
-          style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}
-        >
-          <div style={{ flex: '1 1 180px' }}>
-            <strong style={{ color: 'var(--accent-cyan)' }}>{stage}</strong>
-            <div className="section-subtext">
-              Events begin at the next left heel strike. The demo adds a lead-in and a brief wobble.
-            </div>
-          </div>
-          <label>
-            Intensity · {strength}%
-            <input
-              style={{ display: 'block' }}
-              type="range"
-              min={20}
-              max={100}
-              step={5}
-              value={strength}
-              onChange={(e) => setStrength(Number(e.target.value))}
-            />
-          </label>
-          {(['imbalance', 'slip', 'demo'] as const).map((kind) => (
-            <button
-              key={kind}
-              disabled={stage !== 'Walking'}
-              className={kind === 'demo' ? 'btn btn-cyan' : 'btn btn-secondary'}
-              onClick={() => triggerEvent(kind, strength / 100)}
-            >
-              {
-                { imbalance: 'Imbalance', slip: 'Trigger slip', demo: 'Walk → slip → recover' }[
-                  kind
-                ]
-              }
-            </button>
-          ))}
-        </section>
-      )}
-
-      {/* Profile Explanation Banner */}
-      <div
-        className="card-subtle"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '0.75rem',
-        }}
-      >
+    <div className="walking-page">
+      <div className="walk-heading">
         <div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--accent-cyan)', fontWeight: 700 }}>
-            {profile.code} · {profile.category}
-          </div>
-          <strong style={{ fontSize: '1rem' }}>{profile.name}</strong>
-          <p style={{ margin: '0.2rem 0 0', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
-            {profile.summary}
-          </p>
-          <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: '#cbd5e1' }}>
-            {profile.clinicalNote}
+          <h1 className="section-heading">
+            <span className="sr-only">Interactive 3D </span>Walking simulation
+          </h1>
+          <p className="section-subtext">
+            Follow the same stride on the walker and the instrumented shoe.
           </p>
         </div>
-
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'flex-end',
-            gap: '0.35rem',
-          }}
-        >
-          <RiskStatusBadge level={snapshot.risk.level} />
-          <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-            Motor Visual:{' '}
-            <strong
-              style={{
-                color:
-                  snapshot.risk.motorActivated || snapshot.manualMotorTestActive
-                    ? '#f87171'
-                    : '#4ade80',
-              }}
-            >
-              {snapshot.risk.motorActivated || snapshot.manualMotorTestActive
-                ? 'ON (ALERT)'
-                : 'OFF'}
-            </strong>
-          </span>
-        </div>
+        {canTrigger && (
+          <button
+            className="btn btn-primary"
+            disabled={stage !== 'Walking'}
+            onClick={() => triggerEvent('demo', strength / 100)}
+          >
+            <Play size={15} fill="currentColor" />
+            Walk → slip → recover
+          </button>
+        )}
       </div>
 
+      {!frame && (
+        <SimulationControls>
+          {canTrigger && (
+            <section className="event-actions" aria-label="Walking events">
+              <label>
+                Intensity{' '}
+                <input
+                  type="range"
+                  min="20"
+                  max="100"
+                  step="5"
+                  value={strength}
+                  onChange={(e) => setStrength(Number(e.target.value))}
+                />
+                <output>{strength}%</output>
+              </label>
+              <button
+                className="btn btn-secondary"
+                disabled={stage !== 'Walking'}
+                onClick={() => triggerEvent('imbalance', strength / 100)}
+              >
+                Imbalance
+              </button>
+              <button
+                className="btn btn-cyan"
+                disabled={stage !== 'Walking'}
+                onClick={() => triggerEvent('slip', strength / 100)}
+              >
+                Trigger slip
+              </button>
+            </section>
+          )}
+        </SimulationControls>
+      )}
       <section className="paired-demo card" aria-label="Walking and footwear simulation">
         <div
           className="pair-toolbar"
           style={{ display: 'flex', alignItems: 'center', gap: '.55rem', flexWrap: 'wrap' }}
         >
           <strong style={{ color: 'var(--accent-cyan)' }}>
-            {frame ? 'Replay · ' : ''}
+            <i className="live-dot" />
+            {frame ? 'Replay · ' : !live.isPlaying ? 'Paused · ' : ''}
             {stage} · {snapshot.simTimeSec.toFixed(2)} s
           </strong>
           <button className="btn btn-cyan" onClick={() => setShoe(!shoe)}>
+            {shoe ? <Columns2 size={15} /> : <Maximize2 size={14} />}
             {shoe ? 'Show walker' : 'Shoe close-up'}
           </button>
           {!frame ? (
@@ -217,6 +188,7 @@ export const WalkingSimulatorPage: React.FC = () => {
                 setRunning(true);
               }}
             >
+              <History size={15} />
               Replay last 15 s
             </button>
           ) : (
@@ -279,22 +251,6 @@ export const WalkingSimulatorPage: React.FC = () => {
                   ))}
                 </select>
               )}
-              {!frame && (
-                <>
-                  <button className="btn btn-secondary" onClick={live.isPlaying ? pause : play}>
-                    {live.isPlaying ? 'Freeze both' : 'Continue both'}
-                  </button>
-                  <button
-                    className="btn btn-secondary"
-                    disabled={
-                      stage !== 'Walking' || ['unstable', 'slip'].includes(snapshot.scenarioId)
-                    }
-                    onClick={() => triggerEvent('slip', strength / 100)}
-                  >
-                    Slip now
-                  </button>
-                </>
-              )}
             </>
           }
           walkerReadings={
@@ -322,6 +278,57 @@ export const WalkingSimulatorPage: React.FC = () => {
           }
         />
       </section>
+      {/* Profile Explanation Banner */}
+      <div
+        className="card-subtle profile-notes"
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '0.75rem',
+        }}
+      >
+        <div>
+          <div style={{ fontSize: '0.74rem', color: 'var(--accent-cyan)', fontWeight: 700 }}>
+            {profile.code} · {profile.category}
+          </div>
+          <strong style={{ fontSize: '1rem' }}>{profile.name}</strong>
+          <p style={{ margin: '0.2rem 0 0', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
+            {profile.summary}
+          </p>
+          <p style={{ margin: '0.2rem 0 0', fontSize: '0.8rem', color: '#cbd5e1' }}>
+            {profile.clinicalNote}
+          </p>
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-end',
+            gap: '0.35rem',
+          }}
+        >
+          <RiskStatusBadge level={snapshot.risk.level} />
+          <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+            Motor Visual:{' '}
+            <strong
+              style={{
+                color:
+                  snapshot.risk.motorActivated || snapshot.manualMotorTestActive
+                    ? '#f87171'
+                    : '#4ade80',
+              }}
+            >
+              {snapshot.risk.motorActivated || snapshot.manualMotorTestActive
+                ? 'ON (ALERT)'
+                : 'OFF'}
+            </strong>
+          </span>
+        </div>
+      </div>
+
       <div className="split-layout">
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div

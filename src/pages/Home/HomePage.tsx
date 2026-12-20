@@ -1,331 +1,207 @@
-import React, { useState } from 'react';
+import { Suspense, useState } from 'react';
+import { Canvas } from '@react-three/fiber';
+import { OrbitControls, ContactShadows } from '@react-three/drei';
 import { Link } from 'react-router-dom';
 import {
   Activity,
-  ArrowRight,
-  Cpu,
-  ExternalLink,
-  Footprints,
-  HeartHandshake,
+  ArrowUpRight,
+  Box,
   Layers,
-  PlayCircle,
+  Move3D,
+  Play,
+  ScanLine,
+  Footprints,
+  Radio,
   ShieldCheck,
-  Users,
 } from 'lucide-react';
 import { ComponentId } from '../../types/simulation';
 import { HARDWARE_COMPONENTS } from '../../data/hardwareComponents';
 import { SmartShoe3D } from '../../components/shoe/SmartShoe3D';
+import { LiveShoe } from '../../components/shoe/LiveShoe';
 import { ComponentInspector } from '../../components/shoe/ComponentInspector';
-import { STREAMLIT_DASHBOARD_URL } from '../../components/layout/Navbar';
+import { WebGLSafeContainer } from '../../components/shoe/WebGLSafeCanvas';
+import { ShoeSvgFallback } from '../../components/shoe/ShoeSvgFallback';
 import { useSimulation } from '../../hooks/useSimulation';
 
-export const HomePage: React.FC = () => {
-  const [exploded, setExploded] = useState(false);
-  const [selectedId, setSelectedId] = useState<ComponentId | null>('esp32');
-  const { liveClockRef } = useSimulation();
+const modes = [
+  ['Fitted', Box],
+  ['X-ray', ScanLine],
+  ['Exploded', Layers],
+] as const;
+const groups = [
+  ['Older adults', 'Use a steady, slower walk as the starting point for detecting sudden changes.'],
+  ['Stroke survivors', 'Compare left and right loading with the wearer’s own asymmetric gait.'],
+  [
+    'People with gait variations',
+    'Follow differences in toe clearance and heel contact across a stride.',
+  ],
+];
 
+export function HomePage() {
+  const [mode, setMode] = useState(0);
+  const [selected, setSelected] = useState<ComponentId | null>('esp32');
+  const { liveClockRef, snapshot } = useSimulation();
+  const inspect = (id: ComponentId) => {
+    setSelected(id);
+    if (mode === 0) setMode(1);
+  };
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '2.5rem' }}>
-      {/* Cinematic Hero */}
-      <section
-        className="card"
-        style={{
-          padding: '2rem',
-          background:
-            'linear-gradient(145deg, rgba(21,29,43,0.96), rgba(11,16,27,0.98))',
-          borderColor: 'rgba(59, 130, 246, 0.25)',
-        }}
-      >
-        <div className="split-layout" style={{ alignItems: 'center' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <span className="badge badge-sim">
-                Interactive 3D Smart Footwear Experience
-              </span>
-              <span className="badge badge-normal">
-                Personalized Gait Monitoring
-              </span>
-            </div>
-
-            <div>
-              <h1
-                style={{
-                  margin: 0,
-                  fontSize: 'clamp(2.2rem, 4.5vw, 3.4rem)',
-                  fontWeight: 800,
-                  letterSpacing: '-0.03em',
-                  lineHeight: 1.08,
-                }}
-              >
-                SAFESTEP <span style={{ color: 'var(--accent-cyan)' }}>AI</span>
-              </h1>
-              <p
-                style={{
-                  margin: '0.55rem 0 0',
-                  fontSize: 'clamp(1.05rem, 1.8vw, 1.3rem)',
-                  fontWeight: 600,
-                  color: '#cbd5e1',
-                }}
-              >
-                Adaptive Smart Footwear for Personalized Walking Safety.
-              </p>
-            </div>
-
-            <p
-              style={{
-                margin: 0,
-                color: 'var(--text-secondary)',
-                fontSize: '0.98rem',
-                maxWidth: '58ch',
-              }}
-            >
-              An intelligent footwear concept that monitors individual walking patterns
-              using pressure and motion sensors and provides vibration alerts when
-              unusual patterns associated with potential balance loss are identified.
-            </p>
-
-            <div
-              className="card-subtle"
-              style={{
-                fontSize: '0.85rem',
-                color: '#cbd5e1',
-                borderLeft: '3px solid var(--accent-cyan)',
-              }}
-            >
-              <strong>Baseline-First Principle:</strong> Slow walking, asymmetric stride,
-              or altered foot placement are never automatically labeled as defects.
-              SafeStep AI compares live readings against each wearer’s personalized
-              baseline.
-            </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginTop: '0.35rem' }}>
-              <Link to="/shoe-explorer" className="btn btn-primary">
-                EXPLORE THE SHOE
-                <ArrowRight size={16} />
-              </Link>
-              <Link to="/walking-simulation" className="btn btn-cyan">
-                START WALKING SIMULATION
-                <Activity size={16} />
-              </Link>
-              <Link to="/presentation" className="btn btn-secondary">
-                <PlayCircle size={16} />
-                GUIDED PRESENTATION
-              </Link>
-              <a
-                href={STREAMLIT_DASHBOARD_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn-secondary"
-              >
-                OPEN MAIN SAFESTEP AI DASHBOARD
-                <ExternalLink size={15} />
-              </a>
-            </div>
+    <div className="home">
+      <section className="showcase">
+        <div className="hero-copy">
+          <div className="eyebrow">
+            <Activity size={17} /> Smart footwear simulator
           </div>
-
-          {/* Rotating 3D Hero Shoe */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                gap: '0.5rem',
-                flexWrap: 'wrap',
-              }}
-            >
-              <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                Drag to orbit · Click any glowing pin to inspect hardware
-              </span>
-              <button
-                type="button"
-                className={`btn ${exploded ? 'btn-cyan' : 'btn-secondary'}`}
-                style={{ padding: '0.38rem 0.75rem', fontSize: '0.78rem' }}
-                onClick={() => setExploded((v) => !v)}
-              >
-                <Layers size={14} />
-                {exploded ? 'Switch to Normal View' : 'Exploded Hardware View'}
-              </button>
-            </div>
-            <SmartShoe3D
-              exploded={exploded}
-              selectedId={selectedId}
-              onSelectComponent={setSelectedId}
-              autoRotate={!exploded}
-              liveClockRef={liveClockRef}
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* Close-up Inspector Preview */}
-      <section className="split-layout">
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Cpu size={18} color="var(--accent-cyan)" />
-            <h2 style={{ margin: 0, fontSize: '1.2rem' }}>
-              Shoe Close-Up &amp; Hardware Architecture Preview
-            </h2>
-          </div>
-          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
-            Three plantar Force-Sensitive Resistors (Heel, Mid-Foot, Toe) embedded inside
-            a flexible insole work alongside a lateral collar-mounted MPU6050 IMU, ESP32
-            microcontroller, isolated MOSFET motor driver, Li-ion BMS battery, and
-            upper-collar haptic motor.
+          <h1>
+            Every step,
+            <br />
+            <em>in detail.</em>
+          </h1>
+          <p>
+            Explore how a smart shoe senses pressure, detects a change in balance and responds with
+            a vibration.
           </p>
-          <div className="grid-2" style={{ gap: '0.65rem' }}>
-            {HARDWARE_COMPONENTS.slice(0, 6).map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setSelectedId(c.id)}
-                className="card-subtle"
-                style={{
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                  borderColor:
-                    selectedId === c.id ? c.accentColor : 'var(--border-subtle)',
-                }}
-              >
-                <div style={{ fontSize: '0.72rem', color: c.accentColor, fontWeight: 700 }}>
-                  {c.category}
-                </div>
-                <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#f8fafc' }}>
-                  {c.shortName}
-                </div>
-                <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                  {c.electricalRole}
-                </div>
-              </button>
-            ))}
-          </div>
-          <div>
-            <Link to="/components" className="btn btn-secondary">
-              View All 10 Hardware Components &amp; Specs
-              <ArrowRight size={15} />
+          <div className="hero-actions">
+            <Link className="btn btn-primary" to="/walking-simulation">
+              <Play size={16} fill="currentColor" />
+              Start simulation
+            </Link>
+            <Link className="btn btn-secondary" to="/shoe-explorer">
+              Explore shoe
+              <ArrowUpRight size={16} />
             </Link>
           </div>
         </div>
-
-        <ComponentInspector selectedId={selectedId} />
-      </section>
-
-      {/* Target User Groups */}
-      <section style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <div>
-          <h2 className="section-heading">Who SafeStep AI Is Designed For</h2>
-          <p className="section-subtext">
-            Respectful, personalized gait assistance built around each individual’s
-            authentic movement signature rather than one rigid universal standard.
-          </p>
+        <div className="product">
+          <div className="orbit-art" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </div>
+          {mode === 2 ? (
+            <SmartShoe3D
+              embedded
+              exploded
+              selectedId={selected}
+              onSelectComponent={inspect}
+              liveClockRef={liveClockRef}
+            />
+          ) : (
+            <WebGLSafeContainer
+              className="product-model"
+              fallback={
+                <ShoeSvgFallback
+                  exploded={false}
+                  selectedId={selected}
+                  onSelect={inspect}
+                  motorActive={snapshot.risk.motorActivated}
+                />
+              }
+            >
+              <Canvas camera={{ position: [0.37, 0.106, 0.26], fov: 38 }} dpr={[1, 1.5]}>
+                <hemisphereLight args={['#f5fcff', '#93b4ea', 2]} />
+                <directionalLight position={[3, 4, 3]} intensity={3.4} />
+                <directionalLight position={[-2, 2, -1]} intensity={5} color="#89fbf1" />
+                <Suspense fallback={null}>
+                  <group rotation={[0.21, 0, 0.07]} position={[0, 0, -0.06]}>
+                    <LiveShoe
+                      liveClockRef={liveClockRef}
+                      left
+                      xray={mode === 1}
+                      selected={mode === 1 ? selected : null}
+                      onSelect={inspect}
+                    />
+                  </group>
+                </Suspense>
+                <ContactShadows
+                  position={[0, -0.157, 0]}
+                  opacity={0.64}
+                  scale={0.8}
+                  far={0.42}
+                  blur={3}
+                />
+                <OrbitControls
+                  enablePan={false}
+                  target={[0, -0.06, 0]}
+                  minDistance={0.32}
+                  maxDistance={0.8}
+                />
+              </Canvas>
+            </WebGLSafeContainer>
+          )}
+          <span className="drag-hint">
+            <Move3D size={14} /> Drag to rotate
+          </span>
+          <div className="model-tabs">
+            {modes.map(([name, Icon], i) => (
+              <button key={name} aria-pressed={mode === i} onClick={() => setMode(i)}>
+                <Icon size={15} />
+                {name}
+              </button>
+            ))}
+          </div>
         </div>
-
+      </section>
+      <nav className="home-links" aria-label="Explore the simulator">
+        {(
+          [
+            [Footprints, 'Walking profiles', 'Compare five gait patterns', '/walking-simulation'],
+            [Radio, 'Sensor readings', 'Track pressure and motion', '/sensor-monitoring'],
+            [ShieldCheck, 'Risk engine', 'Follow an alert decision', '/risk-detection'],
+          ] as const
+        ).map(([Icon, title, desc, url]) => (
+          <Link key={url} to={url}>
+            <Icon size={23} />
+            <div>
+              <strong>{title}</strong>
+              <span>{desc}</span>
+            </div>
+            <ArrowUpRight size={17} />
+          </Link>
+        ))}
+      </nav>
+      <section>
+        <div className="home-title">
+          <div>
+            <div className="eyebrow">Hardware</div>
+            <h2>Inside the shoe</h2>
+          </div>
+          <Link to="/components">
+            All specifications <ArrowUpRight size={16} />
+          </Link>
+        </div>
+        <div className="split-layout">
+          <div className="part-list">
+            {HARDWARE_COMPONENTS.map((c, i) => (
+              <button key={c.id} aria-pressed={selected === c.id} onClick={() => inspect(c.id)}>
+                <span>{String(i + 1).padStart(2, '0')}</span>
+                <strong>{c.shortName}</strong>
+                <small style={{ color: c.accentColor }}>{c.category}</small>
+              </button>
+            ))}
+          </div>
+          <ComponentInspector selectedId={selected} />
+        </div>
+      </section>
+      <section>
+        <div className="home-title">
+          <div>
+            <div className="eyebrow">Walking profiles</div>
+            <h2>Adaptive smart footwear for personalized walking safety</h2>
+          </div>
+          <Link to="/presentation">
+            Guided demo <ArrowUpRight size={16} />
+          </Link>
+        </div>
         <div className="grid-3">
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <span
-                style={{
-                  padding: '0.55rem',
-                  borderRadius: '10px',
-                  background: 'rgba(59, 130, 246, 0.14)',
-                  color: '#60a5fa',
-                }}
-              >
-                <Users size={22} />
-              </span>
-              <div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--accent-cyan)', fontWeight: 700 }}>
-                  USER GROUP A
-                </div>
-                <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Elderly Adults</h3>
-              </div>
-            </div>
-            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
-              Supports independent daily walking by learning a person’s naturally steady,
-              deliberate pace and monitoring for sudden destabilizing shifts.
-            </p>
-          </div>
-
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <span
-                style={{
-                  padding: '0.55rem',
-                  borderRadius: '10px',
-                  background: 'rgba(34, 211, 238, 0.14)',
-                  color: '#22d3ee',
-                }}
-              >
-                <HeartHandshake size={22} />
-              </span>
-              <div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--accent-cyan)', fontWeight: 700 }}>
-                  USER GROUP B
-                </div>
-                <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Stroke Survivors</h3>
-              </div>
-            </div>
-            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
-              Calibrates to asymmetric left/right stride timing and load distribution so
-              expected post-stroke gait differences remain GREEN and calm.
-            </p>
-          </div>
-
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <span
-                style={{
-                  padding: '0.55rem',
-                  borderRadius: '10px',
-                  background: 'rgba(34, 197, 94, 0.14)',
-                  color: '#4ade80',
-                }}
-              >
-                <Footprints size={22} />
-              </span>
-              <div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--accent-cyan)', fontWeight: 700 }}>
-                  USER GROUP C
-                </div>
-                <h3 style={{ margin: 0, fontSize: '1.05rem' }}>
-                  People with Gait Variations
-                </h3>
-              </div>
-            </div>
-            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.88rem' }}>
-              Adapts to altered heel-to-toe placement or foot-drop-like patterns while
-              providing visual/tactile cue demos only on sustained baseline deviations.
-            </p>
-          </div>
+          {groups.map(([title, body]) => (
+            <article key={title} className="card">
+              <h3>{title}</h3>
+              <p>{body}</p>
+            </article>
+          ))}
         </div>
-      </section>
-
-      {/* Honest Concept Banner */}
-      <section
-        className="card-subtle"
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <ShieldCheck size={22} color="#22c55e" />
-          <div style={{ fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
-            <strong style={{ color: 'var(--text-primary)' }}>
-              Transparent Engineering Simulation:
-            </strong>{' '}
-            All 3D telemetry, pressure heatmaps, risk decisions, and motor cues run on a
-            unified deterministic simulation engine without claiming medical diagnosis or
-            guaranteed fall prevention.
-          </div>
-        </div>
-        <Link to="/presentation" className="btn btn-primary">
-          START COMPLETE PROJECT DEMONSTRATION
-        </Link>
       </section>
     </div>
   );
-};
+}
