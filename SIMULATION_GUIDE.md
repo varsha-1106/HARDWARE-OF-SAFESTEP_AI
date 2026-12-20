@@ -33,3 +33,10 @@ Open Walking Sim and select A, B or C. Use **Trigger slip** or **Imbalance** to 
 The engine advances in 20 ms steps. Every third sample feeds the rule-based detector and dashboard. Pressure, acceleration, angular velocity and roll drive the decision. The detector ignores the scenario label. These are synthetic signals and illustrative thresholds with no clinical validation.
 
 Select **Side** for knee flexion or **Shoes** for the slide and corrective step. Drag the scene to orbit. **Replay last 15 s** pauses live simulation and replays up to 15 seconds of locally buffered dashboard frames at half speed. Scrub to inspect the pose, pressure, risk and simulated motor together. **Return to live** resumes the walk. Replay creates no new alerts. Leaving the page or restarting the walk clears the local recording.
+
+
+## 5. Body motion and balance
+
+The Walking Sim and Guided Demo use the SafeStep-AI walker in `public/models`. See the adjacent credits for the rig, animation sources and usage notes. The lightweight joint model remains available if loading the rig fails.
+
+The walker blends the normal walk, alerted head movement, stumble catch and cautious walk at the simulation clock time. The left heel slides, the trunk lags, the arms spread and the opposite foot plants wider. The pelvis shifts toward that foot while the knees absorb the load. The walker returns to a regular stride gradually. Inverse kinematics places the shoes on a moving belt and the shoe indicators follow the simulated pressure and vibration signals. The movement is authored for demonstration and does not predict a real wearer's ability to recover.

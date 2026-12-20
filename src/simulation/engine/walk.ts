@@ -42,7 +42,8 @@ export function sampleWalk(id: ScenarioId, time: number, event?: Incident) {
     if (id === 'unstable') return 'Imbalance';
     if (legacy) {
       if (p < legacy[0]) return 'Approach';
-      return p <= legacy[1] ? 'Slipping' : 'Recovery';
+      if (p < legacy[0] + 0.24) return 'Slipping';
+      return p < 0.72 ? 'Corrective step' : 'Recovery';
     }
     if (!event || age >= 1.5) return 'Walking';
     if (wobble) return 'Imbalance';
@@ -52,6 +53,12 @@ export function sampleWalk(id: ScenarioId, time: number, event?: Incident) {
     return age < 0.75 ? 'Corrective step' : 'Recovery';
   }
   const stage = currentStage();
+  // Keep the repeated slide through left stance, then blend back during swing.
+  const responseAge = legacy
+    ? p < 0.64
+      ? (0.64 * (p - legacy[0])) / (0.64 - legacy[0])
+      : 0.64 + (0.86 * (p - 0.64)) / 0.36
+    : age;
 
   const leftPressure = computeFootPressure(p, id, 'left', time);
   const rightPressure = computeFootPressure(p, id, 'right', time);
@@ -85,6 +92,14 @@ export function sampleWalk(id: ScenarioId, time: number, event?: Incident) {
     imu,
     phase: getWalkingPhase(p),
     cycleProgress: p,
-    motion: { stage, slide: slide + repeated, catchStep, tilt: imu.rollDeg / 120 },
+    motion: {
+      stage,
+      slide: slide + repeated,
+      catchStep,
+      tilt: imu.rollDeg / 120,
+      // The repeating slip preset completes its response before the next stride.
+      age: responseAge,
+      strength: legacy ? 1 : !event || event.kind === 'imbalance' ? 0 : strength,
+    },
   };
 }

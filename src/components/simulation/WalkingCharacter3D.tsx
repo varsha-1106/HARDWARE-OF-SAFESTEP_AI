@@ -1,3 +1,4 @@
+import { Belt, RiggedWalker } from './RiggedWalker';
 import { legPose } from '../../simulation/motion/legPose';
 import React, { useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
@@ -8,9 +9,9 @@ import { WALKING_PROFILES } from '../../data/walkingProfiles';
 import { WebGLSafeContainer } from '../shoe/WebGLSafeCanvas';
 
 const views: Record<string, [number, number, number]> = {
-  Perspective: [2.95, 1.45, 1.85],
-  Side: [3.5, 1.1, 0],
-  Front: [0, 1.1, 3.5],
+  Perspective: [2.58, 1.23, 1.43],
+  Side: [2.95, 1.06, 0],
+  Front: [0, 1.08, 2.95],
   Shoes: [1.52, 0.48, 0.73],
 };
 
@@ -251,6 +252,19 @@ const WalkerFigure: React.FC<{
   );
 };
 
+class ModelBoundary extends React.Component<{
+  fallback: React.ReactNode;
+  children: React.ReactNode;
+}> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
 export const WalkingCharacter3D: React.FC<WalkingCharacter3DProps> = ({
   liveClockRef,
   view = 'Perspective',
@@ -280,16 +294,21 @@ export const WalkingCharacter3D: React.FC<WalkingCharacter3DProps> = ({
       }
     >
       <Canvas key={view} camera={{ position: views[view], fov: 42 }} dpr={[1, 1.6]} shadows>
-        <color attach="background" args={['#080b12']} />
+        <color attach="background" args={['#0a1322']} />
         <hemisphereLight args={['#e6f4ff', '#6d88bf', 1.65]} />
         <directionalLight position={[-3, 3, -4]} intensity={3} color="#67d9ff" />
         <directionalLight position={[4, 6, 3]} intensity={2.15} castShadow />
         <pointLight position={[-2.5, 2, -2]} intensity={0.6} color="#22d3ee" />
 
-        <WalkerFigure liveClockRef={liveClockRef} />
+        <Belt liveClockRef={liveClockRef} />
+        <ModelBoundary fallback={<WalkerFigure liveClockRef={liveClockRef} />}>
+          <React.Suspense fallback={null}>
+            <RiggedWalker liveClockRef={liveClockRef} />
+          </React.Suspense>
+        </ModelBoundary>
 
         <Grid
-          position={[0, 0, 0]}
+          position={[0, -0.014, 0]}
           args={[8, 8]}
           cellSize={0.4}
           cellThickness={0.6}
@@ -301,7 +320,7 @@ export const WalkingCharacter3D: React.FC<WalkingCharacter3DProps> = ({
         />
         <ContactShadows position={[0, 0.01, 0]} opacity={0.5} scale={4} blur={2} />
         <OrbitControls
-          target={[0, view === 'Shoes' ? 0.26 : 1.04, 0]}
+          target={[0, view === 'Shoes' ? 0.26 : 0.92, 0]}
           enablePan={false}
           minDistance={1.5}
           maxDistance={4.8}
