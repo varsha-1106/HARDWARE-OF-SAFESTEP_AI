@@ -6,10 +6,13 @@
   "description": "SafeStep AI – Interactive Smart Footwear Experience and Hardware Simulator",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=20.0.0"
   },
   "dependencies": {
     "@react-three/drei": "^9.117.3",
