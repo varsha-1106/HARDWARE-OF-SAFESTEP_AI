@@ -31,7 +31,51 @@ const PHASE_STEPS: Array<{ id: WalkingPhase; title: string; desc: string }> = [
 ];
 
 export const WalkingSimulatorPage: React.FC = () => {
-  const { snapshot, liveClockRef } = useSimulation();
+  const { snapshot: live, liveClockRef, triggerEvent, pause, play } = useSimulation();
+  const [view, setView] = React.useState('Perspective');
+  const [index, setIndex] = React.useState<number | null>(null);
+  const [running, setRunning] = React.useState(false);
+  const frames = React.useRef<Array<{ data: typeof live; clock: typeof liveClockRef.current }>>([]);
+  const replayClock = React.useRef(liveClockRef.current);
+  React.useEffect(() => {
+    const history = frames.current;
+    const last = history[history.length - 1]?.data;
+    if (live.simTimeSec === 0 || last?.scenarioId !== live.scenarioId) history.length = 0;
+    if (!live.isPlaying || last?.simTimeSec === live.simTimeSec) return;
+    // Retain the measurements and decision, without duplicating the chart histories.
+    history.push({
+      data: { ...live, telemetryHistory: [], alertHistory: [] },
+      clock: {
+        ...liveClockRef.current,
+        cycleProgress: live.cycleProgress,
+        simTimeSec: live.simTimeSec,
+        leftPressure: live.leftPressure,
+        rightPressure: live.rightPressure,
+        imu: live.imu,
+        motorVisualActive: live.risk.motorActivated || live.manualMotorTestActive,
+      },
+    });
+    while (history.length && live.simTimeSec - history[0].data.simTimeSec > 15) history.shift();
+  }, [live, liveClockRef]);
+  const recording = frames.current;
+  const frame = index === null ? undefined : recording[index];
+  const snapshot = frame?.data ?? live;
+  React.useEffect(() => {
+    if (frame) replayClock.current = frame.clock;
+    if (!running || index === null || !frame) return;
+    const next = recording[index + 1];
+    if (!next) {
+      setRunning(false);
+      return;
+    }
+    const timer = window.setTimeout(
+      () => setIndex(index + 1),
+      (next.data.simTimeSec - frame.data.simTimeSec) * 2000
+    );
+    return () => window.clearTimeout(timer);
+  }, [frame, running, index, recording]);
+  const [strength, setStrength] = React.useState(90);
+  const stage = (frame?.clock ?? liveClockRef.current).motion?.stage ?? 'Walking';
   const profile = WALKING_PROFILES[snapshot.scenarioId];
 
   return (
@@ -39,14 +83,54 @@ export const WalkingSimulatorPage: React.FC = () => {
       <div>
         <h1 className="section-heading">Interactive 3D Walking Simulation</h1>
         <p className="section-subtext">
-          Watch how the wearer’s lower-body kinematics, 4-phase gait cycle, plantar
-          pressure sensors, MPU6050 motion sensor, and simulated risk decision engine
-          respond in real time.
+          Watch how the wearer’s full-body kinematics, 4-phase gait cycle, plantar pressure sensors,
+          MPU6050 motion sensor, and simulated risk decision engine respond in real time.
         </p>
       </div>
 
       {/* Controls */}
-      <SimulationControls />
+      {!frame && <SimulationControls />}
+
+      {!frame && snapshot.scenarioId !== 'slip' && snapshot.scenarioId !== 'unstable' && (
+        <section
+          className="card"
+          aria-label="Walking events"
+          style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center' }}
+        >
+          <div style={{ flex: '1 1 180px' }}>
+            <strong style={{ color: 'var(--accent-cyan)' }}>{stage}</strong>
+            <div className="section-subtext">
+              Events begin at the next left heel strike. The demo adds a lead-in and a brief wobble.
+            </div>
+          </div>
+          <label>
+            Intensity · {strength}%
+            <input
+              style={{ display: 'block' }}
+              type="range"
+              min={20}
+              max={100}
+              step={5}
+              value={strength}
+              onChange={(e) => setStrength(Number(e.target.value))}
+            />
+          </label>
+          {(['imbalance', 'slip', 'demo'] as const).map((kind) => (
+            <button
+              key={kind}
+              disabled={stage !== 'Walking'}
+              className={kind === 'demo' ? 'btn btn-cyan' : 'btn btn-secondary'}
+              onClick={() => triggerEvent(kind, strength / 100)}
+            >
+              {
+                { imbalance: 'Imbalance', slip: 'Trigger slip', demo: 'Walk → slip → recover' }[
+                  kind
+                ]
+              }
+            </button>
+          ))}
+        </section>
+      )}
 
       {/* Profile Explanation Banner */}
       <div
@@ -72,7 +156,14 @@ export const WalkingSimulatorPage: React.FC = () => {
           </p>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.35rem' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-end',
+            gap: '0.35rem',
+          }}
+        >
           <RiskStatusBadge level={snapshot.risk.level} />
           <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
             Motor Visual:{' '}
@@ -95,7 +186,92 @@ export const WalkingSimulatorPage: React.FC = () => {
       {/* 3D Walking Character + Synchronized Sensors */}
       <div className="split-layout">
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <WalkingCharacter3D liveClockRef={liveClockRef} />
+          <div
+            className="card-subtle"
+            style={{ display: 'flex', alignItems: 'center', gap: '.55rem', flexWrap: 'wrap' }}
+          >
+            <strong style={{ color: 'var(--accent-cyan)' }}>
+              {frame ? 'Replay · ' : ''}
+              {stage} · {snapshot.simTimeSec.toFixed(2)} s
+            </strong>
+            <select
+              aria-label="Camera"
+              className="btn btn-secondary"
+              value={view}
+              onChange={(e) => setView(e.target.value)}
+            >
+              {['Perspective', 'Side', 'Front', 'Shoes'].map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+            {!frame ? (
+              <button
+                className="btn btn-secondary"
+                disabled={recording.length < 2}
+                onClick={() => {
+                  pause();
+                  setIndex(0);
+                  setRunning(true);
+                }}
+              >
+                Replay last 15 s
+              </button>
+            ) : (
+              <>
+                <button
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    if (index === recording.length - 1) setIndex(0);
+                    setRunning(!running);
+                  }}
+                >
+                  {running ? 'Pause replay' : 'Play at 0.5×'}
+                </button>
+                <button
+                  className="btn btn-cyan"
+                  onClick={() => {
+                    setIndex(null);
+                    setRunning(false);
+                    play();
+                  }}
+                >
+                  Return to live
+                </button>
+                <input
+                  aria-label="Replay position"
+                  type="range"
+                  style={{ width: '100%' }}
+                  min={0}
+                  max={recording.length - 1}
+                  value={index ?? 0}
+                  onChange={(e) => {
+                    setRunning(false);
+                    setIndex(Number(e.target.value));
+                  }}
+                />
+              </>
+            )}
+          </div>
+          <WalkingCharacter3D view={view} liveClockRef={frame ? replayClock : liveClockRef} />
+          <div
+            className="card-subtle"
+            style={{ display: 'flex', flexWrap: 'wrap', gap: '.65rem', fontSize: '.82rem' }}
+          >
+            <strong>Simulated signal</strong>
+            <span>FSR + IMU → ESP32 →</span>
+            <strong
+              style={{
+                color:
+                  snapshot.risk.motorActivated || snapshot.manualMotorTestActive
+                    ? '#f87171'
+                    : 'var(--accent-cyan)',
+              }}
+            >
+              {snapshot.risk.motorActivated || snapshot.manualMotorTestActive
+                ? 'GPIO HIGH → MOSFET on → Vibration'
+                : 'GPIO LOW → MOSFET off → Motor idle'}
+            </strong>
+          </div>
 
           {/* 4-Phase Gait Cycle Timeline */}
           <div className="card">
@@ -110,12 +286,8 @@ export const WalkingSimulatorPage: React.FC = () => {
                     key={st.id}
                     className="card-subtle"
                     style={{
-                      borderColor: active
-                        ? 'var(--accent-cyan)'
-                        : 'var(--border-subtle)',
-                      background: active
-                        ? 'rgba(34, 211, 238, 0.14)'
-                        : 'var(--bg-secondary)',
+                      borderColor: active ? 'var(--accent-cyan)' : 'var(--border-subtle)',
+                      background: active ? 'rgba(34, 211, 238, 0.14)' : 'var(--bg-secondary)',
                     }}
                   >
                     <div
@@ -163,13 +335,13 @@ export const WalkingSimulatorPage: React.FC = () => {
               <div className="card-subtle">
                 <div style={{ color: 'var(--text-secondary)' }}>Accel Magnitude</div>
                 <strong style={{ fontSize: '1.05rem', color: '#22c55e' }}>
-                  {snapshot.imu.accelMag} m/s²
+                  {snapshot.imu.accelMag.toFixed(2)} m/s²
                 </strong>
               </div>
               <div className="card-subtle">
                 <div style={{ color: 'var(--text-secondary)' }}>Angular Velocity</div>
                 <strong style={{ fontSize: '1.05rem', color: '#22d3ee' }}>
-                  {snapshot.imu.angularMag} °/s
+                  {snapshot.imu.angularMag.toFixed(1)} °/s
                 </strong>
               </div>
               <div className="card-subtle">
@@ -181,8 +353,7 @@ export const WalkingSimulatorPage: React.FC = () => {
               <div className="card-subtle">
                 <div style={{ color: 'var(--text-secondary)' }}>Abnormal Windows</div>
                 <strong style={{ fontSize: '1.05rem' }}>
-                  {snapshot.risk.consecutiveAbnormalWindows} /{' '}
-                  {snapshot.risk.requiredWindows}
+                  {snapshot.risk.consecutiveAbnormalWindows} / {snapshot.risk.requiredWindows}
                 </strong>
               </div>
             </div>

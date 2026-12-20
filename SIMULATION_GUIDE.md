@@ -3,7 +3,7 @@
 ## 1. Unified Simulation State
 
 A single deterministic clock inside `SimulationContext.tsx` drives:
-- 3D Lower-Body Walking Kinematics (`WalkingCharacter3D.tsx`)
+- Full-body 3D walking with two-link leg inverse kinematics (`WalkingCharacter3D.tsx`)
 - 4-Phase Gait Cycle State (`HEEL_STRIKE`, `FOOT_FLAT`, `MID_STANCE`, `TOE_OFF`)
 - Plantar FSR Pressure Heatmaps (`pressureModel.ts`)
 - 6-Axis MPU6050 Kinematics (`imuModel.ts`)
@@ -24,3 +24,12 @@ No chart generates independent random numbers; every visual reflects the same sh
 
 - **Simulated in Browser:** Plantar FSR values (0–100 normalized index), MPU6050 acceleration/gyroscope vectors, personalized calibration collection, rule-based risk engine, and visual vibration waves.
 - **Requires Physical Hardware:** Real plantar Newton/kPa force sensing, physical I2C IMU sampling on an ESP32, and physical tactile vibration on a wearer's ankle collar.
+
+
+## 4. Running a continuous incident
+
+Open Walking Sim and select A, B or C. Use **Trigger slip** or **Imbalance** to introduce a single disturbance at left contact while keeping the wearer, calibration and clock. Adjust intensity before triggering. **Walk → slip → recover** adds three lead-in strides including a short wobble. The simulated recovery follows a programmed trajectory even when a mild disturbance produces no alert. Profiles D and E retain their repeating disturbances.
+
+The engine advances in 20 ms steps. Every third sample feeds the rule-based detector and dashboard. Pressure, acceleration, angular velocity and roll drive the decision. The detector ignores the scenario label. These are synthetic signals and illustrative thresholds with no clinical validation.
+
+Select **Side** for knee flexion or **Shoes** for the slide and corrective step. Drag the scene to orbit. **Replay last 15 s** pauses live simulation and replays up to 15 seconds of locally buffered dashboard frames at half speed. Scrub to inspect the pose, pressure, risk and simulated motor together. **Return to live** resumes the walk. Replay creates no new alerts. Leaving the page or restarting the walk clears the local recording.

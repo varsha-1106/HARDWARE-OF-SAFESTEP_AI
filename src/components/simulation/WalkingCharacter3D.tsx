@@ -1,3 +1,4 @@
+import { legPose } from '../../simulation/motion/legPose';
 import React, { useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, Grid, OrbitControls } from '@react-three/drei';
@@ -6,7 +7,15 @@ import { LiveClockState } from '../../simulation/engine/SimulationContext';
 import { WALKING_PROFILES } from '../../data/walkingProfiles';
 import { WebGLSafeContainer } from '../shoe/WebGLSafeCanvas';
 
+const views: Record<string, [number, number, number]> = {
+  Perspective: [2.95, 1.45, 1.85],
+  Side: [3.5, 1.1, 0],
+  Front: [0, 1.1, 3.5],
+  Shoes: [1.52, 0.48, 0.73],
+};
+
 interface WalkingCharacter3DProps {
+  view?: string;
   liveClockRef: React.MutableRefObject<LiveClockState>;
 }
 
@@ -24,90 +33,59 @@ const WalkerFigure: React.FC<{
   const leftHeelGlowRef = useRef<THREE.MeshStandardMaterial>(null);
   const leftToeGlowRef = useRef<THREE.MeshStandardMaterial>(null);
 
-  useFrame((state) => {
+  const spine = useRef<THREE.Group>(null);
+  const arms = useRef<Array<THREE.Group | null>>([]);
+  useFrame(() => {
     const live = liveClockRef.current;
     const profile = WALKING_PROFILES[live.scenarioId];
     const pL = live.cycleProgress;
     const pR = (pL + 0.5) % 1;
 
-    const swingAmp = 0.44 * profile.strideLengthScale;
-
-    // Left leg kinematics
-    const hipAngleL = Math.sin(pL * Math.PI * 2) * swingAmp;
-    const kneeFlexL = Math.max(
-      0.06,
-      Math.sin(pL * Math.PI * 2 - 0.85) * 0.55 + 0.14
-    );
-    let anklePitchL = Math.sin(pL * Math.PI * 2 + 0.7) * 0.24;
-    if (profile.footDropFactor > 0.2) {
-      anklePitchL -= 0.18 * profile.footDropFactor;
-    }
-
-    // Right leg kinematics (scaled for stroke asymmetry if active)
-    const rightScale = profile.asymmetryRatio;
-    const hipAngleR = Math.sin(pR * Math.PI * 2) * swingAmp * rightScale;
-    const kneeFlexR = Math.max(
-      0.06,
-      Math.sin(pR * Math.PI * 2 - 0.85) * 0.55 * rightScale + 0.14
-    );
-    const anklePitchR = Math.sin(pR * Math.PI * 2 + 0.7) * 0.22 * rightScale;
-
-    // Slip event kinematic disturbance on left foot
-    let slipOffsetZ = 0;
-    let slipPitch = 0;
-    let rollWobble = 0;
-
-    if (live.scenarioId === 'unstable') {
-      rollWobble = Math.sin(live.simTimeSec * 6.5) * 0.12;
-    }
-
-    if (live.scenarioId === 'slip' && profile.slipEventWindow) {
-      const [wStart, wEnd] = profile.slipEventWindow;
-      if (pL >= wStart && pL <= wEnd) {
-        const env = Math.sin(((pL - wStart) / (wEnd - wStart)) * Math.PI);
-        slipOffsetZ = 0.32 * env;
-        slipPitch = -0.35 * env;
-        rollWobble = 0.14 * env;
-      }
-    }
-
+    const { slide, catchStep, tilt } = live.motion ?? { slide: 0, catchStep: 0, tilt: 0 };
+    const angle = pL * Math.PI * 2;
+    const brace = Math.min(1, slide + catchStep);
+    const height = 1.1 - 0.024 * Math.cos(2 * angle) - 0.115 * slide - 0.068 * catchStep;
     if (pelvisRef.current) {
-      pelvisRef.current.position.y =
-        1.16 + Math.abs(Math.cos(pL * Math.PI * 2)) * 0.035;
-      pelvisRef.current.rotation.z = rollWobble * 0.65;
-      pelvisRef.current.rotation.y = Math.sin(pL * Math.PI * 2) * 0.08;
+      pelvisRef.current.position.set(-0.041 * Math.sin(angle) + 0.06 * tilt, height + 0.05, 0);
+      pelvisRef.current.rotation.y = 0.075 * Math.cos(angle);
     }
-
-    if (leftHipRef.current) {
-      leftHipRef.current.rotation.x = -hipAngleL - slipPitch * 0.5;
-      leftHipRef.current.position.z = slipOffsetZ * 0.4;
+    if (spine.current) {
+      spine.current.rotation.set(
+        0.085 - 0.45 * slide + 0.23 * catchStep,
+        -0.19 * Math.cos(angle),
+        tilt - 0.05 * Math.sin(angle)
+      );
     }
-    if (leftKneeRef.current) leftKneeRef.current.rotation.x = kneeFlexL;
-    if (leftAnkleRef.current) {
-      leftAnkleRef.current.rotation.x = anklePitchL + slipPitch;
-      leftAnkleRef.current.rotation.z = rollWobble;
-    }
-
-    if (rightHipRef.current) rightHipRef.current.rotation.x = -hipAngleR;
-    if (rightKneeRef.current) rightKneeRef.current.rotation.x = kneeFlexR;
-    if (rightAnkleRef.current) {
-      rightAnkleRef.current.rotation.x = anklePitchR;
-      rightAnkleRef.current.rotation.z = -rollWobble * 0.5;
-    }
+    arms.current.forEach((arm, i) => {
+      const sign = i ? 1 : -1;
+      if (arm)
+        arm.rotation.set(
+          -sign * 0.41 * Math.cos(angle) - 0.65 * brace,
+          0,
+          sign * (0.13 + 0.93 * brace + Math.abs(tilt))
+        );
+    });
+    const stride = 0.29 * profile.strideLengthScale;
+    const left = legPose(pL, height, stride, profile.footDropFactor, slide, 0);
+    const right = legPose(pR, height, stride * profile.asymmetryRatio, 0, 0, catchStep);
+    if (leftHipRef.current) leftHipRef.current.rotation.x = left.hip;
+    if (leftKneeRef.current) leftKneeRef.current.rotation.x = left.knee;
+    if (leftAnkleRef.current) leftAnkleRef.current.rotation.set(left.ankle, 0, tilt);
+    if (rightHipRef.current) rightHipRef.current.rotation.x = right.hip;
+    if (rightKneeRef.current) rightKneeRef.current.rotation.x = right.knee;
+    if (rightAnkleRef.current) rightAnkleRef.current.rotation.set(right.ankle, 0, -tilt * 0.5);
 
     if (leftHeelGlowRef.current) {
-      leftHeelGlowRef.current.emissiveIntensity =
-        0.3 + (live.leftPressure.heel / 100) * 1.8;
+      leftHeelGlowRef.current.emissiveIntensity = 0.3 + (live.leftPressure.heel / 100) * 1.8;
     }
     if (leftToeGlowRef.current) {
-      leftToeGlowRef.current.emissiveIntensity =
-        0.3 + (live.leftPressure.toe / 100) * 1.8;
+      leftToeGlowRef.current.emissiveIntensity = 0.3 + (live.leftPressure.toe / 100) * 1.8;
     }
 
     if (vibPulseRef.current) {
       vibPulseRef.current.visible = live.motorVisualActive;
       if (live.motorVisualActive) {
-        const s = 1 + ((state.clock.elapsedTime * 2.5) % 1) * 1.25;
+        const s = 1 + ((live.simTimeSec * 2.5) % 1) * 1.25;
         vibPulseRef.current.scale.set(s, s, s);
       }
     }
@@ -210,6 +188,52 @@ const WalkerFigure: React.FC<{
   return (
     <group>
       <group ref={pelvisRef} position={[0, 1.16, 0]}>
+        <group ref={spine}>
+          <mesh position={[0, 0.36, 0]} castShadow>
+            <cylinderGeometry args={[0.233, 0.155, 0.39, 28]} />
+            <meshStandardMaterial color="#334e70" />
+          </mesh>
+          <mesh position={[0, 0.49, 0]} castShadow>
+            <sphereGeometry args={[0.235, 28, 18]} />
+            <meshStandardMaterial color="#334e70" />
+          </mesh>
+          <mesh position={[0, 0.49, 0.232]}>
+            <boxGeometry args={[0.128, 0.024, 0.012]} />
+            <meshStandardMaterial color="#50e6ff" emissive="#0088af" />
+          </mesh>
+          <mesh position={[0, 0.82, 0.027]} scale={[1, 1.22, 1]} castShadow>
+            <sphereGeometry args={[0.137, 28, 20]} />
+            <meshStandardMaterial color="#94a9c4" />
+          </mesh>
+          <mesh position={[0, 0.84, 0.111]} scale={[1, 0.42, 0.6]}>
+            <sphereGeometry args={[0.126, 24, 16]} />
+            <meshStandardMaterial color="#102d49" metalness={0.4} />
+          </mesh>
+          {[-1, 1].map((sign, i) => (
+            <group
+              key={sign}
+              position={[sign * 0.263, 0.515, 0]}
+              ref={(node) => {
+                arms.current[i] = node;
+              }}
+            >
+              <mesh position={[0, -0.16, 0]} castShadow>
+                <capsuleGeometry args={[0.064, 0.316, 8, 16]} />
+                <meshStandardMaterial color="#334e70" />
+              </mesh>
+              <group position={[0, -0.32, 0]} rotation={[-0.35, 0, 0]}>
+                <mesh position={[0, -0.14, 0]} castShadow>
+                  <capsuleGeometry args={[0.049, 0.28, 8, 16]} />
+                  <meshStandardMaterial color="#647d9b" />
+                </mesh>
+                <mesh position={[0, -0.351, 0]}>
+                  <capsuleGeometry args={[0.048, 0.068, 8, 16]} />
+                  <meshStandardMaterial color="#a6bad2" />
+                </mesh>
+              </group>
+            </group>
+          ))}
+        </group>
         {/* Lower torso / pelvis waist harness */}
         <mesh castShadow>
           <boxGeometry args={[0.42, 0.14, 0.22]} />
@@ -229,6 +253,7 @@ const WalkerFigure: React.FC<{
 
 export const WalkingCharacter3D: React.FC<WalkingCharacter3DProps> = ({
   liveClockRef,
+  view = 'Perspective',
 }) => {
   return (
     <WebGLSafeContainer
@@ -248,17 +273,17 @@ export const WalkingCharacter3D: React.FC<WalkingCharacter3DProps> = ({
         >
           <div className="badge badge-sim">2D Simulation Sync Active</div>
           <p style={{ margin: 0, color: 'var(--text-secondary)', maxWidth: '42ch' }}>
-            WebGL 3D rendering is unavailable in this environment. Pressure
-            heatmaps, gait phase indicators, IMU waveforms, and risk alerts remain
-            fully synchronized below.
+            WebGL 3D rendering is unavailable in this environment. Pressure heatmaps, gait phase
+            indicators, IMU waveforms, and risk alerts remain fully synchronized below.
           </p>
         </div>
       }
     >
-      <Canvas camera={{ position: [1.9, 1.15, 2.2], fov: 42 }} dpr={[1, 1.6]} shadows>
+      <Canvas key={view} camera={{ position: views[view], fov: 42 }} dpr={[1, 1.6]} shadows>
         <color attach="background" args={['#080b12']} />
-        <ambientLight intensity={0.7} />
-        <directionalLight position={[4, 6, 3]} intensity={1.25} castShadow />
+        <hemisphereLight args={['#e6f4ff', '#6d88bf', 1.65]} />
+        <directionalLight position={[-3, 3, -4]} intensity={3} color="#67d9ff" />
+        <directionalLight position={[4, 6, 3]} intensity={2.15} castShadow />
         <pointLight position={[-2.5, 2, -2]} intensity={0.6} color="#22d3ee" />
 
         <WalkerFigure liveClockRef={liveClockRef} />
@@ -276,7 +301,7 @@ export const WalkingCharacter3D: React.FC<WalkingCharacter3DProps> = ({
         />
         <ContactShadows position={[0, 0.01, 0]} opacity={0.5} scale={4} blur={2} />
         <OrbitControls
-          target={[0, 0.65, 0]}
+          target={[0, view === 'Shoes' ? 0.26 : 1.04, 0]}
           enablePan={false}
           minDistance={1.5}
           maxDistance={4.8}

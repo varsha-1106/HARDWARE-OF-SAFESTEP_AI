@@ -1,3 +1,4 @@
+import { sampleWalk, schedule, EventKind, Incident } from './walk';
 import React, {
   createContext,
   useCallback,
@@ -14,7 +15,6 @@ import {
   HardwareConnectionStatus,
   ImuReading,
   MonitoringMode,
-  RiskAssessment,
   RiskConfig,
   ScenarioId,
   SimulationSnapshot,
@@ -23,26 +23,18 @@ import {
   WalkingPhase,
 } from '../../types/simulation';
 import { WALKING_PROFILES } from '../../data/walkingProfiles';
-import {
-  computeFootPressure,
-  getWalkingPhase,
-} from '../pressure/pressureModel';
+import { computeFootPressure, getWalkingPhase } from '../pressure/pressureModel';
 import { computeImuReading } from '../motion/imuModel';
-import {
-  DEFAULT_RISK_CONFIG,
-  evaluateSimulatedRisk,
-} from '../risk/riskEngine';
+import { DEFAULT_RISK_CONFIG, evaluateSimulatedRisk } from '../risk/riskEngine';
 import {
   clearBaseline,
   getBaselineForScenario,
   saveBaseline,
 } from '../../services/calibrationStorage';
-import {
-  getInitialHardwareStatus,
-  requestEsp32SerialPort,
-} from '../../services/serialBridge';
+import { getInitialHardwareStatus, requestEsp32SerialPort } from '../../services/serialBridge';
 
 export interface LiveClockState {
+  motion?: ReturnType<typeof sampleWalk>['motion'];
   simTimeSec: number;
   cycleProgress: number;
   scenarioId: ScenarioId;
@@ -56,6 +48,7 @@ export interface LiveClockState {
 }
 
 interface SimulationContextValue {
+  triggerEvent: (kind: EventKind, strength: number) => void;
   snapshot: SimulationSnapshot;
   liveClockRef: React.MutableRefObject<LiveClockState>;
   play: () => void;
@@ -132,9 +125,7 @@ function buildInitialSnapshot(scenarioId: ScenarioId): SimulationSnapshot {
   };
 }
 
-export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
+export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [snapshot, setSnapshot] = useState<SimulationSnapshot>(() =>
     buildInitialSnapshot('elderly')
   );
@@ -155,71 +146,28 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({
     motorVisualActive: false,
   });
 
+  useEffect(() => {
+    liveClockRef.current.motorVisualActive =
+      snapshot.risk.motorActivated || snapshot.manualMotorTestActive;
+  }, [snapshot.risk.motorActivated, snapshot.manualMotorTestActive]);
+
   const motorTestTimerRef = useRef<number | null>(null);
-  const lastAlertLoggedTimeRef = useRef<number>(-10);
 
-  const stepSimulationFrame = useCallback((dtSec: number) => {
-    const cur = snapshotRef.current;
-    const profile = WALKING_PROFILES[cur.scenarioId];
-
-    const nextSimTime = cur.simTimeSec + dtSec * cur.speed;
-    const nextCycle = (cur.cycleProgress + dtSec * cur.speed * profile.cadenceHz) % 1;
-    const phase = getWalkingPhase(nextCycle);
-    const leftPressure = computeFootPressure(
-      nextCycle,
-      cur.scenarioId,
-      'left',
-      nextSimTime
+  const incident = useRef<Incident>();
+  const remainder = useRef(0);
+  const triggerEvent = useCallback((kind: EventKind, strength: number) => {
+    const live = liveClockRef.current;
+    incident.current = schedule(
+      kind,
+      live.simTimeSec * WALKING_PROFILES[live.scenarioId].cadenceHz,
+      strength
     );
-    const rightPressure = computeFootPressure(
-      nextCycle,
-      cur.scenarioId,
-      'right',
-      nextSimTime
-    );
-    const imu = computeImuReading(nextCycle, cur.scenarioId, nextSimTime);
-
-    const risk: RiskAssessment = evaluateSimulatedRisk({
-      scenarioId: cur.scenarioId,
-      leftPressure,
-      rightPressure,
-      imu,
-      baseline: cur.baseline,
-      config: cur.riskConfig,
-      previousConsecutiveWindows: cur.risk.consecutiveAbnormalWindows,
-      cycleProgress: nextCycle,
-    });
-
-    const motorVisualActive = risk.motorActivated || cur.manualMotorTestActive;
-
-    liveClockRef.current = {
-      simTimeSec: nextSimTime,
-      cycleProgress: nextCycle,
-      scenarioId: cur.scenarioId,
-      isPlaying: cur.isPlaying,
-      speed: cur.speed,
-      phase,
-      leftPressure,
-      rightPressure,
-      imu,
-      motorVisualActive,
-    };
-
-    return {
-      nextSimTime,
-      nextCycle,
-      phase,
-      leftPressure,
-      rightPressure,
-      imu,
-      risk,
-    };
+    setSnapshot((prev) => ({ ...prev, isPlaying: true }));
   }, []);
 
   useEffect(() => {
     let rafId = 0;
     let lastFrameMs = performance.now();
-    let lastUiCommitMs = lastFrameMs;
 
     const tick = (nowMs: number) => {
       const dtSec = Math.min(0.1, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
@@ -227,44 +175,24 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({
 
       const cur = snapshotRef.current;
       if (cur.isPlaying) {
-        const profile = WALKING_PROFILES[cur.scenarioId];
-        const nextSimTime = liveClockRef.current.simTimeSec + dtSec * cur.speed;
-        const nextCycle =
-          (liveClockRef.current.cycleProgress +
-            dtSec * cur.speed * profile.cadenceHz) %
-          1;
-        const phase = getWalkingPhase(nextCycle);
-        const leftPressure = computeFootPressure(
-          nextCycle,
-          cur.scenarioId,
-          'left',
-          nextSimTime
-        );
-        const rightPressure = computeFootPressure(
-          nextCycle,
-          cur.scenarioId,
-          'right',
-          nextSimTime
-        );
-        const imu = computeImuReading(nextCycle, cur.scenarioId, nextSimTime);
-
-        liveClockRef.current = {
-          simTimeSec: nextSimTime,
-          cycleProgress: nextCycle,
-          scenarioId: cur.scenarioId,
-          isPlaying: cur.isPlaying,
-          speed: cur.speed,
-          phase,
-          leftPressure,
-          rightPressure,
-          imu,
-          motorVisualActive:
-            cur.risk.motorActivated || cur.manualMotorTestActive,
-        };
-
-        // Commit React UI state at ~12 Hz (every 80ms) for smooth charts without overloading DOM
-        if (nowMs - lastUiCommitMs >= 80) {
-          lastUiCommitMs = nowMs;
+        // Fixed simulation time prevents faster playback from skipping confirmations.
+        remainder.current += dtSec * cur.speed;
+        while (remainder.current >= 0.02) {
+          remainder.current -= 0.02;
+          const tickIndex = Math.round(liveClockRef.current.simTimeSec * 50) + 1;
+          const nextSimTime = tickIndex / 50;
+          const sample = sampleWalk(cur.scenarioId, nextSimTime, incident.current);
+          const { cycleProgress: nextCycle, phase, imu, leftPressure, rightPressure } = sample;
+          liveClockRef.current = {
+            ...liveClockRef.current,
+            ...sample,
+            simTimeSec: nextSimTime,
+            isPlaying: true,
+            speed: cur.speed,
+            scenarioId: cur.scenarioId,
+          };
+          if (tickIndex % 3 !== 0) continue;
+          const timestamp = new Date();
           setSnapshot((prev) => {
             const risk = evaluateSimulatedRisk({
               scenarioId: prev.scenarioId,
@@ -277,12 +205,9 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({
               cycleProgress: nextCycle,
             });
 
-            liveClockRef.current.motorVisualActive =
-              risk.motorActivated || prev.manualMotorTestActive;
-
             const point: TelemetryPoint = {
-              time: Math.round(nextSimTime * 10) / 10,
-              label: `${nextSimTime.toFixed(1)}s`,
+              time: nextSimTime,
+              label: `${nextSimTime.toFixed(2)}s`,
               heelL: leftPressure.heel,
               midfootL: leftPressure.midfoot,
               toeL: leftPressure.toe,
@@ -295,19 +220,18 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({
               riskLevel: risk.level,
             };
 
-            const nextTelemetry = [...prev.telemetryHistory, point].slice(
-              -MAX_TELEMETRY_POINTS
-            );
+            const nextTelemetry = [...prev.telemetryHistory, point].slice(-MAX_TELEMETRY_POINTS);
 
             let nextAlerts = prev.alertHistory;
             if (
               risk.level === 'RISK' &&
-              nextSimTime - lastAlertLoggedTimeRef.current >= 2.2
+              (prev.alertHistory[0]?.scenarioId !== prev.scenarioId ||
+                prev.alertHistory[0].simTimeSec > nextSimTime ||
+                nextSimTime - prev.alertHistory[0].simTimeSec >= 2.2)
             ) {
-              lastAlertLoggedTimeRef.current = nextSimTime;
               const event: AlertEvent = {
-                id: `evt-${Date.now()}-${Math.round(nextSimTime * 10)}`,
-                timestamp: new Date().toLocaleTimeString(),
+                id: `evt-${timestamp.getTime()}-${Math.round(nextSimTime * 10)}`,
+                timestamp: timestamp.toLocaleTimeString(),
                 simTimeSec: Math.round(nextSimTime * 10) / 10,
                 scenarioId: prev.scenarioId,
                 scenarioLabel: WALKING_PROFILES[prev.scenarioId].shortName,
@@ -315,10 +239,7 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({
                 reasons: [...risk.reasons],
                 motorActivated: risk.motorActivated,
               };
-              nextAlerts = [event, ...prev.alertHistory].slice(
-                0,
-                MAX_ALERT_EVENTS
-              );
+              nextAlerts = [event, ...prev.alertHistory].slice(0, MAX_ALERT_EVENTS);
             }
 
             return {
@@ -348,7 +269,7 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => {
       cancelAnimationFrame(rafId);
     };
-  }, [stepSimulationFrame]);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -369,7 +290,10 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const stop = useCallback(() => {
-    lastAlertLoggedTimeRef.current = -10;
+    incident.current = undefined;
+    remainder.current = 0;
+    liveClockRef.current.motion = undefined;
+
     setSnapshot((prev) => {
       const baseline = prev.baseline;
       const leftPressure = computeFootPressure(0, prev.scenarioId, 'left', 0);
@@ -412,7 +336,10 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const reset = useCallback(() => {
-    lastAlertLoggedTimeRef.current = -10;
+    incident.current = undefined;
+    remainder.current = 0;
+    liveClockRef.current.motion = undefined;
+
     setSnapshot((prev) => {
       const fresh = buildInitialSnapshot(prev.scenarioId);
       liveClockRef.current = {
@@ -444,7 +371,10 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const setScenario = useCallback((scenarioId: ScenarioId) => {
-    lastAlertLoggedTimeRef.current = -10;
+    incident.current = undefined;
+    remainder.current = 0;
+    liveClockRef.current.motion = undefined;
+
     const baseline = getBaselineForScenario(scenarioId);
     setSnapshot((prev) => {
       const leftPressure = computeFootPressure(0, scenarioId, 'left', 0);
@@ -546,8 +476,7 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({
         ...prev,
         manualMotorTestActive: false,
       }));
-      liveClockRef.current.motorVisualActive =
-        snapshotRef.current.risk.motorActivated;
+      liveClockRef.current.motorVisualActive = snapshotRef.current.risk.motorActivated;
       motorTestTimerRef.current = null;
     }, durationMs);
   }, []);
@@ -587,6 +516,7 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({
   const value = useMemo<SimulationContextValue>(
     () => ({
       snapshot,
+      triggerEvent,
       liveClockRef,
       play,
       pause,
@@ -605,6 +535,7 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({
     }),
     [
       snapshot,
+      triggerEvent,
       play,
       pause,
       stop,
@@ -622,11 +553,7 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({
     ]
   );
 
-  return (
-    <SimulationContext.Provider value={value}>
-      {children}
-    </SimulationContext.Provider>
-  );
+  return <SimulationContext.Provider value={value}>{children}</SimulationContext.Provider>;
 };
 
 export function useSimulation(): SimulationContextValue {
