@@ -1,7 +1,7 @@
 import React from 'react';
 import { FootPressure, MonitoringMode } from '../../types/simulation';
 
-function intensityColor(val: number): string {
+export function intensityColor(val: number): string {
   if (val >= 72) return '#ef4444';
   if (val >= 48) return '#f59e0b';
   if (val >= 22) return '#22d3ee';

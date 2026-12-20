@@ -18,6 +18,9 @@ describe('SafeStep AI Pages & Interactive Controls', () => {
         ).toBeInTheDocument(),
       WAIT_OPTS
     );
+    fireEvent.click(screen.getByRole('button', { name: /Live shoe/i }));
+    fireEvent.click(screen.getByRole('button', { name: /View sole/i }));
+    expect(screen.getByRole('button', { name: /Side view/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Exploded Hardware View/i }));
     fireEvent.click(screen.getByRole('button', { name: /Motor Driver/i }));
     expect(screen.getByText(/MOSFET \/ Transistor Motor Driver Stage/i)).toBeInTheDocument();
@@ -44,6 +47,12 @@ describe('SafeStep AI Pages & Interactive Controls', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /Pause/i }));
     expect(screen.getByRole('button', { name: /Resume|Start Walking/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Shoe close-up/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Right foot/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Test vibration/i }));
+    expect(screen.getByText(/Vibration active/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Show walker/i }));
+    expect(screen.getByRole('button', { name: /Resume/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Stroke Survivor/i }));
     expect(screen.getByText(/Stroke Survivor \(Asymmetric Baseline\)/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Potential Slip Event/i }));

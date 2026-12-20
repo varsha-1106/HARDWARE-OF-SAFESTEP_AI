@@ -29,3 +29,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+SafeStep shoe (safestep_shoe.glb) from the same SafeStep-AI project.
+Original right shoe mesh and materials authored in Blender by the SafeStep
+project from an OpenAI ImageGen concept sheet. Sensor locations are illustrative.
+The left shoe is mirrored at runtime. Pad and IMU materials are animated.

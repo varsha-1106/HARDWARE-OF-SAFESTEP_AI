@@ -1,3 +1,4 @@
+import { LiveShoePanel } from '../../components/shoe/LiveShoe';
 import React from 'react';
 import { useSimulation } from '../../hooks/useSimulation';
 import { WALKING_PROFILES } from '../../data/walkingProfiles';
@@ -31,7 +32,17 @@ const PHASE_STEPS: Array<{ id: WalkingPhase; title: string; desc: string }> = [
 ];
 
 export const WalkingSimulatorPage: React.FC = () => {
-  const { snapshot: live, liveClockRef, triggerEvent, pause, play } = useSimulation();
+  const {
+    snapshot: live,
+    liveClockRef,
+    triggerEvent,
+    pause,
+    play,
+    triggerManualMotorTest,
+  } = useSimulation();
+  const [shoe, setShoe] = React.useState(
+    () => new URLSearchParams(window.location.search).get('view') === 'shoe'
+  );
   const [view, setView] = React.useState('Perspective');
   const [index, setIndex] = React.useState<number | null>(null);
   const [running, setRunning] = React.useState(false);
@@ -194,16 +205,21 @@ export const WalkingSimulatorPage: React.FC = () => {
               {frame ? 'Replay · ' : ''}
               {stage} · {snapshot.simTimeSec.toFixed(2)} s
             </strong>
-            <select
-              aria-label="Camera"
-              className="btn btn-secondary"
-              value={view}
-              onChange={(e) => setView(e.target.value)}
-            >
-              {['Perspective', 'Side', 'Front', 'Shoes'].map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
+            <button className="btn btn-cyan" onClick={() => setShoe(!shoe)}>
+              {shoe ? 'Show walker' : 'Shoe close-up'}
+            </button>
+            {!shoe && (
+              <select
+                aria-label="Camera"
+                className="btn btn-secondary"
+                value={view}
+                onChange={(e) => setView(e.target.value)}
+              >
+                {['Perspective', 'Side', 'Front', 'Shoes'].map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+            )}
             {!frame ? (
               <button
                 className="btn btn-secondary"
@@ -252,7 +268,15 @@ export const WalkingSimulatorPage: React.FC = () => {
               </>
             )}
           </div>
-          <WalkingCharacter3D view={view} liveClockRef={frame ? replayClock : liveClockRef} />
+          {shoe ? (
+            <LiveShoePanel
+              liveClockRef={frame ? replayClock : liveClockRef}
+              snapshot={snapshot}
+              onTest={frame ? undefined : () => triggerManualMotorTest(2400)}
+            />
+          ) : (
+            <WalkingCharacter3D view={view} liveClockRef={frame ? replayClock : liveClockRef} />
+          )}
           <div
             className="card-subtle"
             style={{ display: 'flex', flexWrap: 'wrap', gap: '.65rem', fontSize: '.82rem' }}
