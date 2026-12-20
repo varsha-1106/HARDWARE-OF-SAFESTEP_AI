@@ -31,7 +31,12 @@ body {
   padding: 0;
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+  font-family:
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
     sans-serif;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
@@ -50,16 +55,9 @@ select {
 }
 
 .tech-grid-bg {
-  background-image: linear-gradient(
-      to right,
-      rgba(148, 163, 184, 0.045) 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      to bottom,
-      rgba(148, 163, 184, 0.045) 1px,
-      transparent 1px
-    );
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
   background-size: 40px 40px;
 }
 
@@ -103,8 +101,11 @@ select {
   font-size: 0.9rem;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: background-color 0.18s ease, border-color 0.18s ease,
-    transform 0.12s ease, opacity 0.18s ease;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.12s ease,
+    opacity 0.18s ease;
 }
 
 .btn:disabled {
@@ -236,11 +237,7 @@ select {
   width: 100%;
   min-height: 420px;
   height: 480px;
-  background: radial-gradient(
-    circle at 50% 35%,
-    rgba(59, 130, 246, 0.1),
-    #080b12 75%
-  );
+  background: radial-gradient(circle at 50% 35%, rgba(59, 130, 246, 0.1), #080b12 75%);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -305,4 +302,160 @@ select {
 
 .vibration-ring {
   animation: pulseRing 0.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* The simulator and close-up share the same control, canvas and readings rows. */
+.paired-demo {
+  min-width: 0;
+}
+.pair-toolbar {
+  margin-bottom: 0.8rem;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 0.8rem;
+}
+.pair-toolbar strong {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+.shoe-lab {
+  display: grid;
+  min-width: 0;
+  gap: 0.8rem;
+}
+.paired-views {
+  display: grid;
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+  gap: 0.65rem 1rem;
+}
+.walker-column,
+.shoe-column {
+  display: grid;
+  min-width: 0;
+  gap: 0.65rem;
+}
+.paired-views > section {
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+}
+.paired-views .canvas-frame {
+  min-height: 0;
+  height: clamp(335px, 32vw, 470px);
+}
+.scene-tools,
+.parts-tray {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.scene-tools .btn,
+.pair-toolbar .btn,
+.part-summary .btn {
+  font-size: 0.78rem;
+  padding: 0.48rem 0.67rem;
+}
+.scene-tools strong {
+  font-size: 0.87rem;
+  margin-right: 0.25rem;
+}
+.walker-stats {
+  display: grid;
+  grid-template-columns: 1.18fr 1fr 0.72fr;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+.walker-stats strong {
+  color: var(--text-primary);
+  display: block;
+  margin-top: 0.3rem;
+  font-variant-numeric: tabular-nums;
+}
+.paired-views .card-subtle {
+  padding: 0.68rem;
+}
+.parts-tray button {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.46rem 0.58rem;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-secondary);
+  border-radius: 7px;
+  font: inherit;
+  font-size: 0.74rem;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.parts-tray button span {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+}
+.parts-tray button[aria-pressed='true'],
+.parts-tray button:hover {
+  background: #12354d;
+  border-color: #2babc2;
+}
+.part-summary {
+  font-size: 0.85rem;
+  line-height: 1.65;
+}
+.part-summary .btn {
+  margin-left: 0.6rem;
+}
+@media (max-width: 880px) {
+  .paired-views {
+    gap: 0.55rem;
+  }
+  .paired-views .canvas-frame {
+    height: 34vw;
+  }
+  .scene-tools .btn,
+  .pair-toolbar .btn {
+    font-size: 0.73rem;
+    padding: 0.4rem 0.47rem;
+  }
+  .paired-views .card-subtle {
+    padding: 0.42rem;
+  }
+}
+@media (max-width: 650px) {
+  .paired-demo.card {
+    padding: 0.55rem;
+  }
+  .paired-views {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+  .paired-views .canvas-frame {
+    height: 43vw;
+  }
+  .paired-views .scene-tools {
+    align-content: center;
+    gap: 0.25rem;
+  }
+  .paired-views .scene-tools .btn {
+    font-size: 0.69rem;
+    padding: 0.36rem 0.38rem;
+  }
+  .walker-stats,
+  .paired-views .shoe-column > div:last-child {
+    grid-template-columns: 1fr !important;
+    gap: 0.22rem !important;
+  }
+  .walker-stats strong {
+    display: inline;
+  }
+  .paired-views .card-subtle {
+    font-size: 0.71rem !important;
+  }
+  .paired-views .shoe-stage > div:last-child {
+    top: 0.3rem !important;
+    left: 0.4rem !important;
+    font-size: 0.64rem !important;
+  }
+  .paired-views select {
+    max-width: 100%;
+  }
 }

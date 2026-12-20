@@ -46,3 +46,9 @@ The walker blends the normal walk, alerted head movement, stumble catch and caut
 In Walking Sim, select **Shoe close-up** or open `/walking-simulation/?view=shoe`. Select either foot and choose **View sole** to see the three pressure pads. The foam sidewall reflects those same simulated readings. Cyan begins at 22, amber at 48 and red at 72 on the 0–100 scale. The motor signal triggers a small tremor and expanding rings. **Test vibration** activates the visual motor only. Replay uses the recorded signals and disables the test button.
 
 **Show walker** restores the full figure without resetting the simulation. Shoe Explorer also offers **Live shoe** alongside its original hardware views. Both shoes share the simulator's single motor command. Each foot has separate pressure data. The mirrored shoe and pad positions illustrate the design and do not establish physical sensor locations.
+
+## 7. Watch the person and the fitted shoe together
+
+Walking Sim opens both views together. **Shoe close-up** expands the shoe, and **Show walker** restores the paired view. **Freeze both**, **Continue both** and the replay slider control the same simulation time. **Slip now** schedules a single slip for profiles A–C.
+
+Both shoes carry the collar electronics. Select **X-ray** or choose any of the ten component buttons to inspect the sensors, wiring, flexible insole and electronics through the realistic shell. **Exploded** switches the right pane to the original assembly diagram. Its pressure sensors follow the selected foot. **Live shoe** restores the fitted model. The hardware locations are illustrative. **Test vibration** simulates the motor output without forcing a risk decision or sending a hardware command.

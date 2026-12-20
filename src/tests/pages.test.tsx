@@ -47,6 +47,16 @@ describe('SafeStep AI Pages & Interactive Controls', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /Pause/i }));
     expect(screen.getByRole('button', { name: /Resume|Start Walking/i })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Walker' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Synchronized shoe' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'ESP32 MCU' }));
+    expect(screen.getByRole('button', { name: 'Fitted shoe' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Exploded' }));
+    expect(screen.getByRole('region', { name: 'Walker' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Live shoe' }));
     fireEvent.click(screen.getByRole('button', { name: /Shoe close-up/i }));
     fireEvent.click(screen.getByRole('button', { name: /Right foot/i }));
     fireEvent.click(screen.getByRole('button', { name: /Test vibration/i }));
@@ -121,15 +131,12 @@ describe('SafeStep AI Pages & Interactive Controls', () => {
       WAIT_OPTS
     );
     fireEvent.click(screen.getByRole('button', { name: /Next Step/i }));
-    expect(
-      screen.getByRole('heading', { name: /Target User Groups/i })
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Target User Groups/i })).toBeInTheDocument();
 
     // 10. About Page
     fireEvent.click(screen.getAllByRole('link', { name: /About/i })[0]);
     await waitFor(
-      () =>
-        expect(screen.getByRole('heading', { name: /About SafeStep AI/i })).toBeInTheDocument(),
+      () => expect(screen.getByRole('heading', { name: /About SafeStep AI/i })).toBeInTheDocument(),
       WAIT_OPTS
     );
 

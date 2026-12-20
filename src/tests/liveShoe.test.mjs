@@ -11,6 +11,16 @@ describe('Live SafeStep footwear', () => {
     const bytes = readFileSync('public/models/safestep_shoe.glb');
     source = (await new GLTFLoader().parseAsync(new Uint8Array(bytes).buffer, '')).scene;
   });
+  it('keeps the fitted shells opaque while the close-up shows internal hardware', () => {
+    const fitted = prepareShoe(source);
+    const reveal = prepareShoe(source, true);
+    const getFoam = (shoe) => shoe.model.getObjectByName('Layered_foam_midsole_1').material;
+    expect(getFoam(fitted).opacity).toBe(1);
+    expect(getFoam(reveal).opacity).toBeLessThan(0.25);
+    expect(reveal.pads.every((p) => p.material.opacity === 1)).toBe(true);
+    reveal.dispose();
+    fitted.dispose();
+  });
   it('isolates all six pads and both IMUs without modifying cached materials', () => {
     const left = prepareShoe(source),
       right = prepareShoe(source);

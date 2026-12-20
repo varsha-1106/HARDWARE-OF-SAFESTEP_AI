@@ -41,7 +41,7 @@ export const WalkingSimulatorPage: React.FC = () => {
     triggerManualMotorTest,
   } = useSimulation();
   const [shoe, setShoe] = React.useState(
-    () => new URLSearchParams(window.location.search).get('view') === 'shoe'
+    () => new URLSearchParams(window.location.search).get('view') === 'solo'
   );
   const [view, setView] = React.useState('Perspective');
   const [index, setIndex] = React.useState<number | null>(null);
@@ -58,6 +58,7 @@ export const WalkingSimulatorPage: React.FC = () => {
       data: { ...live, telemetryHistory: [], alertHistory: [] },
       clock: {
         ...liveClockRef.current,
+        manualStartMs: undefined,
         cycleProgress: live.cycleProgress,
         simTimeSec: live.simTimeSec,
         leftPressure: live.leftPressure,
@@ -71,7 +72,7 @@ export const WalkingSimulatorPage: React.FC = () => {
   const recording = frames.current;
   const frame = index === null ? undefined : recording[index];
   const snapshot = frame?.data ?? live;
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (frame) replayClock.current = frame.clock;
     if (!running || index === null || !frame) return;
     const next = recording[index + 1];
@@ -194,89 +195,135 @@ export const WalkingSimulatorPage: React.FC = () => {
         </div>
       </div>
 
-      {/* 3D Walking Character + Synchronized Sensors */}
-      <div className="split-layout">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div
-            className="card-subtle"
-            style={{ display: 'flex', alignItems: 'center', gap: '.55rem', flexWrap: 'wrap' }}
-          >
-            <strong style={{ color: 'var(--accent-cyan)' }}>
-              {frame ? 'Replay · ' : ''}
-              {stage} · {snapshot.simTimeSec.toFixed(2)} s
-            </strong>
-            <button className="btn btn-cyan" onClick={() => setShoe(!shoe)}>
-              {shoe ? 'Show walker' : 'Shoe close-up'}
+      <section className="paired-demo card" aria-label="Walking and footwear simulation">
+        <div
+          className="pair-toolbar"
+          style={{ display: 'flex', alignItems: 'center', gap: '.55rem', flexWrap: 'wrap' }}
+        >
+          <strong style={{ color: 'var(--accent-cyan)' }}>
+            {frame ? 'Replay · ' : ''}
+            {stage} · {snapshot.simTimeSec.toFixed(2)} s
+          </strong>
+          <button className="btn btn-cyan" onClick={() => setShoe(!shoe)}>
+            {shoe ? 'Show walker' : 'Shoe close-up'}
+          </button>
+          {!frame ? (
+            <button
+              className="btn btn-secondary"
+              disabled={recording.length < 2}
+              onClick={() => {
+                pause();
+                setIndex(0);
+                setRunning(true);
+              }}
+            >
+              Replay last 15 s
             </button>
-            {!shoe && (
-              <select
-                aria-label="Camera"
-                className="btn btn-secondary"
-                value={view}
-                onChange={(e) => setView(e.target.value)}
-              >
-                {['Perspective', 'Side', 'Front', 'Shoes'].map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
-              </select>
-            )}
-            {!frame ? (
+          ) : (
+            <>
               <button
                 className="btn btn-secondary"
-                disabled={recording.length < 2}
                 onClick={() => {
-                  pause();
-                  setIndex(0);
-                  setRunning(true);
+                  if (index === recording.length - 1) setIndex(0);
+                  setRunning(!running);
                 }}
               >
-                Replay last 15 s
+                {running ? 'Pause replay' : 'Play at 0.5×'}
               </button>
-            ) : (
-              <>
-                <button
-                  className="btn btn-secondary"
-                  onClick={() => {
-                    if (index === recording.length - 1) setIndex(0);
-                    setRunning(!running);
-                  }}
-                >
-                  {running ? 'Pause replay' : 'Play at 0.5×'}
-                </button>
-                <button
-                  className="btn btn-cyan"
-                  onClick={() => {
-                    setIndex(null);
-                    setRunning(false);
-                    play();
-                  }}
-                >
-                  Return to live
-                </button>
-                <input
-                  aria-label="Replay position"
-                  type="range"
-                  style={{ width: '100%' }}
-                  min={0}
-                  max={recording.length - 1}
-                  value={index ?? 0}
-                  onChange={(e) => {
-                    setRunning(false);
-                    setIndex(Number(e.target.value));
-                  }}
-                />
-              </>
-            )}
-          </div>
-          {shoe ? (
-            <LiveShoePanel
-              liveClockRef={frame ? replayClock : liveClockRef}
-              snapshot={snapshot}
-              onTest={frame ? undefined : () => triggerManualMotorTest(2400)}
-            />
-          ) : (
-            <WalkingCharacter3D view={view} liveClockRef={frame ? replayClock : liveClockRef} />
+              <button
+                className="btn btn-cyan"
+                onClick={() => {
+                  setIndex(null);
+                  setRunning(false);
+                  play();
+                }}
+              >
+                Return to live
+              </button>
+              <input
+                aria-label="Replay position"
+                type="range"
+                style={{ width: '100%' }}
+                min={0}
+                max={recording.length - 1}
+                value={index ?? 0}
+                onChange={(e) => {
+                  setRunning(false);
+                  setIndex(Number(e.target.value));
+                }}
+              />
+            </>
           )}
+        </div>
+        <LiveShoePanel
+          liveClockRef={frame ? replayClock : liveClockRef}
+          snapshot={snapshot}
+          onTest={frame ? undefined : () => triggerManualMotorTest(2400)}
+          walker={
+            !shoe && (
+              <WalkingCharacter3D view={view} liveClockRef={frame ? replayClock : liveClockRef} />
+            )
+          }
+          walkerTools={
+            <>
+              <strong>Walker</strong>
+              {!shoe && (
+                <select
+                  aria-label="Camera"
+                  className="btn btn-secondary"
+                  value={view}
+                  onChange={(e) => setView(e.target.value)}
+                >
+                  {['Perspective', 'Side', 'Front', 'Shoes'].map((name) => (
+                    <option key={name}>{name}</option>
+                  ))}
+                </select>
+              )}
+              {!frame && (
+                <>
+                  <button className="btn btn-secondary" onClick={live.isPlaying ? pause : play}>
+                    {live.isPlaying ? 'Freeze both' : 'Continue both'}
+                  </button>
+                  <button
+                    className="btn btn-secondary"
+                    disabled={
+                      stage !== 'Walking' || ['unstable', 'slip'].includes(snapshot.scenarioId)
+                    }
+                    onClick={() => triggerEvent('slip', strength / 100)}
+                  >
+                    Slip now
+                  </button>
+                </>
+              )}
+            </>
+          }
+          walkerReadings={
+            <div className="walker-stats">
+              <div className="card-subtle">
+                Acceleration <strong>{snapshot.imu.accelMag.toFixed(1)} m/s²</strong>
+              </div>
+              <div className="card-subtle">
+                Rotation <strong>{snapshot.imu.angularMag.toFixed(0)} °/s</strong>
+              </div>
+              <div className="card-subtle">
+                Motor{' '}
+                <strong
+                  style={{
+                    color:
+                      snapshot.risk.motorActivated || snapshot.manualMotorTestActive
+                        ? '#ff826d'
+                        : '#70d5e4',
+                  }}
+                >
+                  {snapshot.risk.motorActivated || snapshot.manualMotorTestActive ? 'ON' : 'OFF'}
+                </strong>
+              </div>
+            </div>
+          }
+        />
+      </section>
+      <div className="split-layout">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           <div
             className="card-subtle"
             style={{ display: 'flex', flexWrap: 'wrap', gap: '.65rem', fontSize: '.82rem' }}

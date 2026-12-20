@@ -7,7 +7,7 @@ const meshNames = { heel: 'pad_heel', midfoot: 'pad_mid', toe: 'pad_toe' };
 
 // The Blender export uses one shared material for all four devices. Keep cached
 // geometry immutable and isolate materials per device and per foot.
-export function prepareShoe(source: T.Object3D) {
+export function prepareShoe(source: T.Object3D, xray = false) {
   const model = source.clone(true);
   model.updateMatrixWorld(true);
   const owned: T.Material[] = [];
@@ -32,6 +32,15 @@ export function prepareShoe(source: T.Object3D) {
   model.traverse((mesh) => {
     if (!(mesh instanceof T.Mesh)) return;
     mesh.castShadow = true;
+    if (xray && !mesh.name.startsWith('pad_') && mesh.name !== 'imu') {
+      mesh.material = mesh.material.clone();
+      owned.push(mesh.material);
+      mesh.material.transparent = true;
+      mesh.material.depthWrite = false;
+      mesh.material.opacity = mesh.name.startsWith('Layered_foam') ? 0.17 : 0.12;
+      mesh.material.color.set('#6aa5c9');
+      return;
+    }
     if (!mesh.name.startsWith('Layered_foam_midsole')) return;
     const { material } = independent(mesh.name);
     const geometry = mesh.geometry.clone();

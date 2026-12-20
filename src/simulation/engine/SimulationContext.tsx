@@ -45,6 +45,7 @@ export interface LiveClockState {
   rightPressure: FootPressure;
   imu: ImuReading;
   motorVisualActive: boolean;
+  manualStartMs?: number;
 }
 
 interface SimulationContextValue {
@@ -469,6 +470,7 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       window.clearTimeout(motorTestTimerRef.current);
     }
     setSnapshot((prev) => ({ ...prev, manualMotorTestActive: true }));
+    liveClockRef.current.manualStartMs = performance.now();
     liveClockRef.current.motorVisualActive = true;
 
     motorTestTimerRef.current = window.setTimeout(() => {
@@ -476,6 +478,7 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         ...prev,
         manualMotorTestActive: false,
       }));
+      liveClockRef.current.manualStartMs = undefined;
       liveClockRef.current.motorVisualActive = snapshotRef.current.risk.motorActivated;
       motorTestTimerRef.current = null;
     }, durationMs);

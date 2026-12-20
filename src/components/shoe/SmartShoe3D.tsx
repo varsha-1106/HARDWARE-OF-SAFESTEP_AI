@@ -3,10 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { Html, OrbitControls, ContactShadows } from '@react-three/drei';
 import * as THREE from 'three';
 import { ComponentId } from '../../types/simulation';
-import {
-  HARDWARE_COMPONENTS,
-  HARDWARE_COMPONENT_MAP,
-} from '../../data/hardwareComponents';
+import { HARDWARE_COMPONENTS, HARDWARE_COMPONENT_MAP } from '../../data/hardwareComponents';
 import { LiveClockState } from '../../simulation/engine/SimulationContext';
 import { WebGLSafeContainer } from './WebGLSafeCanvas';
 import { ShoeSvgFallback } from './ShoeSvgFallback';
@@ -18,8 +15,12 @@ interface SmartShoe3DProps {
   autoRotate?: boolean;
   liveClockRef?: React.MutableRefObject<LiveClockState>;
   forceMotorVisualActive?: boolean;
+  rightFoot?: boolean;
   compactMobile?: boolean;
+  embedded?: boolean;
 }
+
+const EmbeddedView = React.createContext(false);
 
 interface ExplodablePartProps {
   id: ComponentId;
@@ -43,6 +44,7 @@ const ExplodablePart: React.FC<ExplodablePartProps> = ({
   children,
 }) => {
   const groupRef = useRef<THREE.Group>(null);
+  const embedded = React.useContext(EmbeddedView);
   const spec = HARDWARE_COMPONENT_MAP[id];
   const isSelected = selectedId === id;
   const isHovered = hoveredId === id;
@@ -54,21 +56,9 @@ const ExplodablePart: React.FC<ExplodablePartProps> = ({
     const ty = basePosition[1] + offset[1];
     const tz = basePosition[2] + offset[2];
     const alpha = Math.min(1, delta * 6.5);
-    groupRef.current.position.x = THREE.MathUtils.lerp(
-      groupRef.current.position.x,
-      tx,
-      alpha
-    );
-    groupRef.current.position.y = THREE.MathUtils.lerp(
-      groupRef.current.position.y,
-      ty,
-      alpha
-    );
-    groupRef.current.position.z = THREE.MathUtils.lerp(
-      groupRef.current.position.z,
-      tz,
-      alpha
-    );
+    groupRef.current.position.x = THREE.MathUtils.lerp(groupRef.current.position.x, tx, alpha);
+    groupRef.current.position.y = THREE.MathUtils.lerp(groupRef.current.position.y, ty, alpha);
+    groupRef.current.position.z = THREE.MathUtils.lerp(groupRef.current.position.z, tz, alpha);
   });
 
   return (
@@ -101,18 +91,11 @@ const ExplodablePart: React.FC<ExplodablePartProps> = ({
         />
       </mesh>
 
-      {(isSelected || isHovered || exploded) && (
-        <Html
-          position={[0, 0.27, 0]}
-          center
-          distanceFactor={4.5}
-          style={{ pointerEvents: 'none' }}
-        >
+      {(isSelected || isHovered || (exploded && !embedded)) && (
+        <Html position={[0, 0.27, 0]} center distanceFactor={4.5} style={{ pointerEvents: 'none' }}>
           <div
             style={{
-              background: isSelected
-                ? 'rgba(15, 23, 42, 0.95)'
-                : 'rgba(15, 23, 42, 0.82)',
+              background: isSelected ? 'rgba(15, 23, 42, 0.95)' : 'rgba(15, 23, 42, 0.82)',
               border: `1px solid ${isSelected ? spec.accentColor : 'rgba(148,163,184,0.35)'}`,
               color: '#f8fafc',
               padding: '2px 7px',
@@ -140,6 +123,7 @@ const ShoeAssembly: React.FC<{
   autoRotate: boolean;
   liveClockRef?: React.MutableRefObject<LiveClockState>;
   forceMotorVisualActive?: boolean;
+  rightFoot?: boolean;
 }> = ({
   exploded,
   selectedId,
@@ -149,6 +133,7 @@ const ShoeAssembly: React.FC<{
   autoRotate,
   liveClockRef,
   forceMotorVisualActive,
+  rightFoot,
 }) => {
   const rootRef = useRef<THREE.Group>(null);
   const upperRef = useRef<THREE.Group>(null);
@@ -220,30 +205,31 @@ const ShoeAssembly: React.FC<{
 
     const live = liveClockRef?.current;
     if (live) {
+      const pressure = rightFoot ? live.rightPressure : live.leftPressure;
       if (heelMatRef.current) {
-        heelMatRef.current.emissiveIntensity =
-          0.35 + (live.leftPressure.heel / 100) * 1.9;
+        heelMatRef.current.emissiveIntensity = 0.35 + (pressure.heel / 100) * 1.9;
       }
       if (midMatRef.current) {
-        midMatRef.current.emissiveIntensity =
-          0.35 + (live.leftPressure.midfoot / 100) * 1.9;
+        midMatRef.current.emissiveIntensity = 0.35 + (pressure.midfoot / 100) * 1.9;
       }
       if (toeMatRef.current) {
-        toeMatRef.current.emissiveIntensity =
-          0.35 + (live.leftPressure.toe / 100) * 1.9;
+        toeMatRef.current.emissiveIntensity = 0.35 + (pressure.toe / 100) * 1.9;
       }
     }
 
-    const motorActive = Boolean(
-      forceMotorVisualActive || live?.motorVisualActive
-    );
-    const t = state.clock.elapsedTime;
+    const motorActive = Boolean(forceMotorVisualActive || live?.motorVisualActive);
+    const t =
+      live?.manualStartMs !== undefined
+        ? (performance.now() - live.manualStartMs) / 1000
+        : live && !forceMotorVisualActive
+          ? live.simTimeSec
+          : state.clock.elapsedTime;
     if (waveRing1Ref.current && waveRing2Ref.current) {
       waveRing1Ref.current.visible = motorActive;
       waveRing2Ref.current.visible = motorActive;
       if (motorActive) {
         const s1 = 1 + ((t * 2.2) % 1) * 1.5;
-        const s2 = 1 + (((t * 2.2 + 0.5) % 1) * 1.5);
+        const s2 = 1 + ((t * 2.2 + 0.5) % 1) * 1.5;
         waveRing1Ref.current.scale.set(s1, s1, s1);
         waveRing2Ref.current.scale.set(s2, s2, s2);
       }
@@ -474,9 +460,7 @@ const ShoeAssembly: React.FC<{
               color="#dc2626"
               emissive="#ef4444"
               emissiveIntensity={
-                forceMotorVisualActive || selectedId === 'vibration-motor'
-                  ? 1.6
-                  : 0.35
+                forceMotorVisualActive || selectedId === 'vibration-motor' ? 1.6 : 0.35
               }
               metalness={0.65}
               roughness={0.25}
@@ -539,6 +523,8 @@ export const SmartShoe3D: React.FC<SmartShoe3DProps> = ({
   liveClockRef,
   forceMotorVisualActive = false,
   compactMobile = false,
+  embedded = false,
+  rightFoot,
 }) => {
   const [hoveredId, setHoveredId] = useState<ComponentId | null>(null);
 
@@ -556,8 +542,12 @@ export const SmartShoe3D: React.FC<SmartShoe3DProps> = ({
     >
       <Canvas
         camera={{
-          position: compactMobile ? [2.1, 1.5, 2.2] : [1.85, 1.32, 2.05],
-          fov: 40,
+          position: embedded
+            ? [4.1, 2.45, 1.45]
+            : compactMobile
+              ? [2.1, 1.5, 2.2]
+              : [1.85, 1.32, 2.05],
+          fov: embedded ? 47 : 40,
         }}
         dpr={[1, 1.75]}
         shadows
@@ -568,71 +558,69 @@ export const SmartShoe3D: React.FC<SmartShoe3DProps> = ({
         <pointLight position={[-3, 2, -2]} intensity={0.7} color="#22d3ee" />
         <pointLight position={[2, 1.5, 2]} intensity={0.5} color="#3b82f6" />
 
-        <ShoeAssembly
-          exploded={exploded}
-          selectedId={selectedId}
-          hoveredId={hoveredId}
-          onSelect={onSelectComponent}
-          onHover={setHoveredId}
-          autoRotate={autoRotate}
-          liveClockRef={liveClockRef}
-          forceMotorVisualActive={forceMotorVisualActive}
-        />
-
-        <ContactShadows
-          position={[0, -0.35, 0]}
-          opacity={0.45}
-          scale={5}
-          blur={2.2}
-        />
+        <EmbeddedView.Provider value={embedded}>
+          <ShoeAssembly
+            exploded={exploded}
+            selectedId={selectedId}
+            hoveredId={hoveredId}
+            onSelect={onSelectComponent}
+            onHover={setHoveredId}
+            autoRotate={autoRotate}
+            liveClockRef={liveClockRef}
+            forceMotorVisualActive={forceMotorVisualActive}
+            rightFoot={rightFoot}
+          />
+        </EmbeddedView.Provider>
+        <ContactShadows position={[0, -0.35, 0]} opacity={0.45} scale={5} blur={2.2} />
         <OrbitControls
           enablePan={false}
           minDistance={1.5}
-          maxDistance={4.8}
+          target={embedded ? [0, 0.5, 0] : [0, 0, 0]}
+          maxDistance={embedded ? 7 : 4.8}
           maxPolarAngle={Math.PI / 2 + 0.15}
         />
       </Canvas>
 
       {/* Quick component strip overlay */}
-      <div
-        style={{
-          position: 'absolute',
-          bottom: '0.65rem',
-          left: '0.65rem',
-          right: '0.65rem',
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: '0.35rem',
-          justifyContent: 'center',
-          pointerEvents: 'none',
-        }}
-      >
-        {HARDWARE_COMPONENTS.slice(0, compactMobile ? 5 : 10).map((c) => {
-          const active = selectedId === c.id;
-          return (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => onSelectComponent(c.id)}
-              style={{
-                pointerEvents: 'auto',
-                background: active
-                  ? 'rgba(59, 130, 246, 0.92)'
-                  : 'rgba(15, 23, 42, 0.78)',
-                color: '#f8fafc',
-                border: `1px solid ${active ? '#60a5fa' : 'rgba(148,163,184,0.28)'}`,
-                borderRadius: '999px',
-                padding: '0.2rem 0.55rem',
-                fontSize: '0.7rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              {c.shortName}
-            </button>
-          );
-        })}
-      </div>
+      {!embedded && (
+        <div
+          style={{
+            position: 'absolute',
+            bottom: '0.65rem',
+            left: '0.65rem',
+            right: '0.65rem',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '0.35rem',
+            justifyContent: 'center',
+            pointerEvents: 'none',
+          }}
+        >
+          {HARDWARE_COMPONENTS.slice(0, compactMobile ? 5 : 10).map((c) => {
+            const active = selectedId === c.id;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => onSelectComponent(c.id)}
+                style={{
+                  pointerEvents: 'auto',
+                  background: active ? 'rgba(59, 130, 246, 0.92)' : 'rgba(15, 23, 42, 0.78)',
+                  color: '#f8fafc',
+                  border: `1px solid ${active ? '#60a5fa' : 'rgba(148,163,184,0.28)'}`,
+                  borderRadius: '999px',
+                  padding: '0.2rem 0.55rem',
+                  fontSize: '0.7rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                {c.shortName}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </WebGLSafeContainer>
   );
 };
