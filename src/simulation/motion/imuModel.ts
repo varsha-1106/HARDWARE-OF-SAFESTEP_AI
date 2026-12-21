@@ -16,7 +16,8 @@ function round1(n: number): number {
 export function computeImuReading(
   cycleProgress: number,
   scenarioId: ScenarioId,
-  simTimeSec: number
+  simTimeSec: number,
+  includeScenarioSlip = true
 ): ImuReading {
   const profile = WALKING_PROFILES[scenarioId];
   const p = ((cycleProgress % 1) + 1) % 1;
@@ -59,7 +60,7 @@ export function computeImuReading(
   }
 
   // Simulated slip event: sudden forward acceleration surge & sharp pitch angular spike
-  if (scenarioId === 'slip' && profile.slipEventWindow) {
+  if (includeScenarioSlip && scenarioId === 'slip' && profile.slipEventWindow) {
     const [wStart, wEnd] = profile.slipEventWindow;
     if (p >= wStart && p <= wEnd) {
       const slipEnv = Math.sin(((p - wStart) / (wEnd - wStart)) * Math.PI);

@@ -14,11 +14,13 @@ No chart generates independent random numbers; every visual reflects the same sh
 
 ## 2. Five Walking Profiles
 
-1. **Profile A – Elderly Person:** Steady slow cadence, balanced left/right weight transfer. Remains `GREEN: NORMAL`.
-2. **Profile B – Stroke Survivor:** Personalized asymmetric left/right stride timing and loading amplitude. Calibrated to its own asymmetric baseline so it remains `GREEN: NORMAL`.
-3. **Profile C – Gait Abnormality:** Simulated foot-drop-like pattern with flatter initial contact and reduced swing toe clearance. Matches its calibrated baseline (`GREEN: NORMAL`).
-4. **Profile D – Unstable Walking:** Irregular lateral roll wobble and midfoot pressure drift. Transitions through `AMBER: UNCERTAIN / MONITOR` and `RED: POTENTIAL RISK CONFIRMED` when deviations persist.
-5. **Profile E – Simulated Potential Slip Event:** Sudden forward foot slide during initial loading (sharp heel drop + acceleration/gyro spike), demonstrating multi-window risk confirmation, ESP32 trigger, MOSFET activation, and visual vibration alert.
+All five profiles share the same deterministic natural incident scheduler in `walk.ts`. During normal playback, each profile walks normally between disturbances whose frequency and intensity match its safety level:
+
+1. **Profile A – Elderly Person:** Steady slow cadence, balanced left/right weight transfer (`GREEN: NORMAL`), with a rare mild slip roughly every 12 strides (~19 s).
+2. **Profile B – Stroke Survivor:** Personalized asymmetric baseline (`GREEN: NORMAL`), with occasional imbalance and a moderate slip roughly every 10 strides (~18 s).
+3. **Profile C – Gait Abnormality:** Simulated foot-drop pattern matching its calibrated baseline (`GREEN: NORMAL`), with periodic imbalances and slips roughly every 9 strides (~14 s).
+4. **Profile D – Unstable Walking:** Irregular lateral roll wobble and midfoot pressure drift with frequent imbalances and slips roughly every 7 strides (~10 s), transitioning naturally through `Walking`, `Imbalance`, `Slipping`, `Corrective step`, and `Recovery`.
+5. **Profile E – Simulated Potential Slip Event:** Walks steadily between recurring higher-intensity forward slips roughly every 6 strides (~8 s), demonstrating multi-window risk confirmation, ESP32 trigger, MOSFET activation, visual vibration alert, and full recovery rather than slipping every stride.
 
 ## 3. What Is Simulated vs. Real Hardware
 
@@ -28,7 +30,7 @@ No chart generates independent random numbers; every visual reflects the same sh
 
 ## 4. Running a continuous incident
 
-Open Walking Sim and select A, B or C. Use **Trigger slip** or **Imbalance** to introduce a single disturbance at left contact while keeping the wearer, calibration and clock. Adjust intensity before triggering. **Walk → slip → recover** adds three lead-in strides including a short wobble. The simulated recovery follows a programmed trajectory even when a mild disturbance produces no alert. Profiles D and E retain their repeating disturbances.
+Open Walking Sim and select any profile (A–E). Each profile automatically alternates between normal walking and safety-scaled imbalances/slips with recovery. Optional **Trigger slip** and **Imbalance** controls remain available on every profile to schedule an immediate test disturbance at the next left contact; adjust intensity before triggering. Once a manual disturbance finishes recovering, the simulation resumes that profile’s natural rhythm.
 
 The engine advances in 20 ms steps. Every third sample feeds the rule-based detector and dashboard. Pressure, acceleration, angular velocity and roll drive the decision. The detector ignores the scenario label. These are synthetic signals and illustrative thresholds with no clinical validation.
 

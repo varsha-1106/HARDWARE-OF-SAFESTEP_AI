@@ -42,6 +42,52 @@ describe('continuous gait', () => {
     });
   }
 
+  it('triggers natural slips scaled by safety without slipping every stride', () => {
+    const order = ['elderly', 'stroke', 'gait-abnormality', 'unstable', 'slip'] as const;
+    const slipCounts: Record<string, number> = {};
+    const walkingCounts: Record<string, number> = {};
+    for (const id of order) {
+      const profile = WALKING_PROFILES[id];
+      let slips = 0;
+      let walking = 0;
+      let prevStage = '';
+      let windows = 0;
+      let sawRisk = false;
+      // Sample 40 strides at 0.05 stride resolution (~25-35s to several cycles)
+      for (let step = 0; step < 800; step++) {
+        const strides = step * 0.05;
+        const time = strides / profile.cadenceHz;
+        const sample = sampleWalk(id, time);
+        const { stage } = sample.motion;
+        if (stage === 'Slipping' && prevStage !== 'Slipping') slips++;
+        if (stage === 'Walking') walking++;
+        prevStage = stage;
+        const risk = evaluateSimulatedRisk({
+          ...sample,
+          scenarioId: id,
+          baseline: profile.defaultBaseline,
+          config: DEFAULT_RISK_CONFIG,
+          previousConsecutiveWindows: windows,
+        });
+        if (risk.level === 'RISK' && risk.motorActivated) sawRisk = true;
+        windows = risk.consecutiveAbnormalWindows;
+      }
+      slipCounts[id] = slips;
+      walkingCounts[id] = walking;
+      expect(slips).toBeGreaterThanOrEqual(2);
+      expect(walking).toBeGreaterThan(100);
+      expect(sawRisk).toBe(true);
+    }
+    // Lower-safety profiles encounter at least as many slips as safer ones over 40 strides,
+    // and Profile E has far more normal walking than a per-stride slip loop.
+    expect(slipCounts.elderly).toBeLessThan(slipCounts.slip);
+    expect(slipCounts.stroke).toBeLessThanOrEqual(slipCounts['gait-abnormality']);
+    expect(slipCounts['gait-abnormality']).toBeLessThanOrEqual(slipCounts.unstable);
+    expect(slipCounts.unstable).toBeLessThanOrEqual(slipCounts.slip);
+    // Profile E (~6-stride cycle) slips ~6-7 times in 40 strides, not 40 times.
+    expect(slipCounts.slip).toBeLessThan(10);
+  });
+
   it('has a continuous heel strike and flexes the knee during swing', () => {
     const pose = (phase: number) => legPose(phase, 1.08, 0.2, 0, 0, 0);
     expect(pose(1).hip).toBeCloseTo(pose(0).hip);

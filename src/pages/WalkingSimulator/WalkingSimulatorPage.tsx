@@ -1,4 +1,4 @@
-import { Play, History, Maximize2, Columns2 } from 'lucide-react';
+import { History, Maximize2, Columns2 } from 'lucide-react';
 import { LiveShoePanel } from '../../components/shoe/LiveShoe';
 import React from 'react';
 import { useSimulation } from '../../hooks/useSimulation';
@@ -91,7 +91,7 @@ export const WalkingSimulatorPage: React.FC = () => {
   const stage = (frame?.clock ?? liveClockRef.current).motion?.stage ?? 'Walking';
   const profile = WALKING_PROFILES[snapshot.scenarioId];
 
-  const canTrigger = !frame && !['slip', 'unstable'].includes(snapshot.scenarioId);
+  const canTrigger = !frame;
   const demoRequested = React.useRef(
     new URLSearchParams(window.location.search).get('demo') === '1'
   );
@@ -115,19 +115,9 @@ export const WalkingSimulatorPage: React.FC = () => {
             <span className="sr-only">Interactive 3D </span>Walking simulation
           </h1>
           <p className="section-subtext">
-            Follow the same stride on the walker and the instrumented shoe.
+            Follow the same stride on the walker and the instrumented shoe. Disturbances occur naturally according to each profile’s safety level.
           </p>
         </div>
-        {canTrigger && (
-          <button
-            className="btn btn-primary"
-            disabled={stage !== 'Walking'}
-            onClick={() => triggerEvent('demo', strength / 100)}
-          >
-            <Play size={15} fill="currentColor" />
-            Walk → slip → recover
-          </button>
-        )}
       </div>
 
       {!frame && (

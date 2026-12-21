@@ -39,7 +39,8 @@ export function computeFootPressure(
   cycleProgress: number,
   scenarioId: ScenarioId,
   side: 'left' | 'right',
-  simTimeSec: number
+  simTimeSec: number,
+  includeScenarioSlip = true
 ): FootPressure {
   const profile = WALKING_PROFILES[scenarioId];
   // Right foot is offset by half a stride cycle (0.5)
@@ -72,7 +73,7 @@ export function computeFootPressure(
   }
 
   // Potential slip event: sudden loss of heel grip + erratic midfoot spike during loading
-  if (scenarioId === 'slip' && profile.slipEventWindow && side === 'left') {
+  if (includeScenarioSlip && scenarioId === 'slip' && profile.slipEventWindow && side === 'left') {
     const [wStart, wEnd] = profile.slipEventWindow;
     if (p >= wStart && p <= wEnd) {
       const slipIntensity = Math.sin(((p - wStart) / (wEnd - wStart)) * Math.PI);

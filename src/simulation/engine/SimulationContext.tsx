@@ -1,4 +1,4 @@
-import { sampleWalk, schedule, EventKind, Incident } from './walk';
+import { naturalIncident, sampleWalk, schedule, EventKind, Incident } from './walk';
 import React, {
   createContext,
   useCallback,
@@ -182,6 +182,13 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           remainder.current -= 0.02;
           const tickIndex = Math.round(liveClockRef.current.simTimeSec * 50) + 1;
           const nextSimTime = tickIndex / 50;
+          const curStrides = nextSimTime * WALKING_PROFILES[cur.scenarioId].cadenceHz;
+          if (incident.current && curStrides >= incident.current.start + 1.65) {
+            const activeNatural = naturalIncident(cur.scenarioId, curStrides);
+            if (!activeNatural || activeNatural.start >= curStrides - 0.1) {
+              incident.current = undefined;
+            }
+          }
           const sample = sampleWalk(cur.scenarioId, nextSimTime, incident.current);
           const { cycleProgress: nextCycle, phase, imu, leftPressure, rightPressure } = sample;
           liveClockRef.current = {

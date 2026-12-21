@@ -26,7 +26,7 @@ export const WALKING_PROFILES: Record<ScenarioId, WalkingProfileDefinition> = {
     shortName: 'Elderly Gait',
     category: 'Baseline Profile',
     summary:
-      'Demonstrates a calm, deliberate slow-cadence stride with longer stance duration, gentle heel strike, and balanced left/right weight transfer.',
+      'Demonstrates a calm, deliberate slow-cadence stride with longer stance duration, gentle heel strike, and balanced left/right weight transfer. Includes rare, mild slips (~every 19 s) with steady recovery.',
     clinicalNote:
       'Illustrative simulation only. Slow walking speed is treated as this individual’s normal personalized baseline — not a hazard.',
     cadenceHz: 0.62,
@@ -60,7 +60,7 @@ export const WALKING_PROFILES: Record<ScenarioId, WalkingProfileDefinition> = {
     shortName: 'Stroke Survivor',
     category: 'Personalized Gait',
     summary:
-      'Demonstrates a personalized asymmetric gait where left and right feet exhibit distinct loading timing and pressure magnitude without triggering false alarms.',
+      'Demonstrates a personalized asymmetric gait where left and right feet exhibit distinct loading timing and pressure magnitude without triggering false alarms. Includes occasional imbalances and moderate slips (~every 18 s).',
     clinicalNote:
       'Illustrative simulation only. SafeStep AI calibrates to the person’s own asymmetric pattern and alerts only on unusual deviations from that personal baseline.',
     cadenceHz: 0.56,
@@ -94,7 +94,7 @@ export const WALKING_PROFILES: Record<ScenarioId, WalkingProfileDefinition> = {
     shortName: 'Gait Abnormality',
     category: 'Personalized Gait',
     summary:
-      'Demonstrates altered foot placement with flatter initial contact (midfoot-heavy landing) and reduced toe clearance during swing.',
+      'Demonstrates altered foot placement with flatter initial contact (midfoot-heavy landing) and reduced toe clearance during swing. Includes periodic imbalances and slips (~every 14 s).',
     clinicalNote:
       'Illustrative simulation only. Altered heel-to-toe transition is modeled as part of the calibrated baseline so pre-existing gait differences remain GREEN.',
     cadenceHz: 0.64,
@@ -128,7 +128,7 @@ export const WALKING_PROFILES: Record<ScenarioId, WalkingProfileDefinition> = {
     shortName: 'Unstable Walking',
     category: 'Anomaly Simulation',
     summary:
-      'Simulates irregular lateral weight shifts, inconsistent heel-to-toe progression, and elevated gyroscope roll/yaw jitter compared with personal baseline.',
+      'Simulates irregular lateral weight shifts, inconsistent heel-to-toe progression, and elevated gyroscope roll/yaw jitter with frequent imbalances and slips (~every 10 s) followed by recovery.',
     clinicalNote:
       'Triggers UNCERTAIN / MONITOR (Amber) during early fluctuations and escalates to POTENTIAL RISK CONFIRMED (Red) when deviations persist across consecutive windows.',
     cadenceHz: 0.7,
@@ -162,7 +162,7 @@ export const WALKING_PROFILES: Record<ScenarioId, WalkingProfileDefinition> = {
     shortName: 'Potential Slip Event',
     category: 'Anomaly Simulation',
     summary:
-      'Simulates an unexpected forward foot slide during initial loading: sudden heel pressure drop, high forward acceleration spike, and rapid pitch angular velocity.',
+      'Simulates repeated higher-intensity forward foot slips spaced across normal walking strides (~every 8 s): sudden heel pressure drop, high forward acceleration spike, rapid pitch angular velocity, and full recovery.',
     clinicalNote:
       'Demonstrates multi-window risk confirmation, ESP32 GPIO signal trigger, MOSFET motor driver activation, and visual vibration alert.',
     cadenceHz: 0.75,
